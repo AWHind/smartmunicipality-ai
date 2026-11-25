@@ -1,0 +1,6 @@
+outs:
+- md5: a8d83b66d85c3fd0012f43483e88751d
+  size: 97745474
+  hash: md5
+  path: R1_unet_resnet34_shapefix.onnx
+  remote: models

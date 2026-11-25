@@ -1,0 +1,6 @@
+outs:
+- md5: 442a3d3202fcfa4b9330ae626bf5e44d
+  size: 24704672
+  hash: md5
+  path: R1_unet_resnet34_int8.onnx
+  remote: models

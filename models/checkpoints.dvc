@@ -1,0 +1,7 @@
+outs:
+- md5: 08b0deb20757b924b38c9bfcc3d998e6.dir
+  size: 400839746
+  nfiles: 4
+  hash: md5
+  path: checkpoints
+  remote: models

@@ -1,0 +1,118 @@
+{
+  "baseline": {
+    "run_ids": [
+      "0540acc0816c40c4bbc16ea5f916a540",
+      "11d12b061c874568b94fdcaa4d0834d0",
+      "1ef4f08647354b9fa81e587703cad35d",
+      "311aacc46283463d9b39ba885e6db0ed",
+      "3820b5ed261945ba88f426cb1fde64b5",
+      "594e57c205904704967874e53f130009",
+      "69a484f53cef4da881c2afa05abd6568",
+      "8d3ab0158da34b64a9ea58e52e2ed575",
+      "910d317913fb4490b4e0f2c8f6e96f70",
+      "a802c8dbf3b84d9e8b1fb2212773635c"
+    ],
+    "fingerprint": {
+      "sha256": "0c9d97149e16e77b07c58a4259187c8e6a89b6bf56ccce14a6ba39ca015e7797",
+      "counts": {
+        "runs": 10,
+        "metrics": 4068,
+        "latest_metrics": 802,
+        "params": 270,
+        "tags": 301,
+        "registered_models": 1,
+        "model_versions": 1,
+        "registered_model_tags": 3,
+        "model_version_tags": 14,
+        "registered_model_aliases": 1,
+        "experiments": 5
+      },
+      "integrity": "ok"
+    },
+    "db_backup": "mlflow\\backups\\mlflow_pre_T3_20261125T085911Z.db",
+    "db_sha256_before": "467416b10f56100969be86bf20c0a56bf1ab06ba015979a0a0fe062955b9f88d"
+  },
+  "verification": {
+    "fp32": {
+      "registered_model": "SmartMunicipality-R1-ONNX-FP32",
+      "version": 1,
+      "status": "READY",
+      "source": "models:/m-4ab9bc85ee4f4d918de3dd97313183ba",
+      "run_id": "2ada5cd3100b4aab83cb66af1ae13213",
+      "run_status": "FINISHED",
+      "run_experiment": "smartmunicipality-roads-deployment",
+      "stored_sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+      "sha256_ok": true,
+      "tag_mismatches": {},
+      "aliases": {
+        "candidate": "1",
+        "staging": "1"
+      },
+      "aliases_ok": true,
+      "n_versions": 1
+    },
+    "int8": {
+      "registered_model": "SmartMunicipality-R1-ONNX-INT8",
+      "version": 1,
+      "status": "READY",
+      "source": "models:/m-c8c1d57f2ae64727be0037cc794ce198",
+      "run_id": "4365e6da5ea347de871f7a70f82c7311",
+      "run_status": "FINISHED",
+      "run_experiment": "smartmunicipality-roads-deployment",
+      "stored_sha256": "a743fe62ae954c026d0ab3492432304baaf1d24eb14b28931f2589d839e4ad5f",
+      "sha256_ok": true,
+      "tag_mismatches": {},
+      "aliases": {
+        "candidate": "1"
+      },
+      "aliases_ok": true,
+      "n_versions": 1
+    },
+    "pytorch_model": {
+      "aliases": {
+        "candidate": "1"
+      },
+      "versions": [
+        "1"
+      ]
+    },
+    "history": {
+      "before": {
+        "sha256": "0c9d97149e16e77b07c58a4259187c8e6a89b6bf56ccce14a6ba39ca015e7797",
+        "counts": {
+          "runs": 10,
+          "metrics": 4068,
+          "latest_metrics": 802,
+          "params": 270,
+          "tags": 301,
+          "registered_models": 1,
+          "model_versions": 1,
+          "registered_model_tags": 3,
+          "model_version_tags": 14,
+          "registered_model_aliases": 1,
+          "experiments": 5
+        },
+        "integrity": "ok"
+      },
+      "after": {
+        "sha256": "0c9d97149e16e77b07c58a4259187c8e6a89b6bf56ccce14a6ba39ca015e7797",
+        "counts": {
+          "runs": 10,
+          "metrics": 4068,
+          "latest_metrics": 802,
+          "params": 270,
+          "tags": 301,
+          "registered_models": 1,
+          "model_versions": 1,
+          "registered_model_tags": 3,
+          "model_version_tags": 14,
+          "registered_model_aliases": 1,
+          "experiments": 5
+        },
+        "integrity": "ok"
+      },
+      "unchanged": true
+    }
+  },
+  "ok": true
+}

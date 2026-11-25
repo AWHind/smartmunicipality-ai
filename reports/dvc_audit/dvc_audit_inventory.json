@@ -1,0 +1,142 @@
+[
+  {
+    "path": "models\\onnx\\R1_onnx_metadata.json",
+    "bytes": 3243,
+    "sha256": "bc1a1135ef222ad2940bda9df1c9be25d00b546467ab715d488c156f18a6845f",
+    "md5": "1119c02c748f7c7590218b907fb3264c",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "models\\onnx\\R1_onnx_shapefix_metadata.json",
+    "bytes": 3879,
+    "sha256": "07ad935bc75d522a5f253d8a35955444c2ae0a610b59113cef2adaac8b84871c",
+    "md5": "60760d3539b625971c38f2ccde6f2ba7",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "models\\onnx\\R1_unet_resnet34.onnx",
+    "bytes": 97745493,
+    "sha256": "5351a54133b4b8f9cab59532c5f3fb4f0b54717f291f50cb1e0791da988e0b1d",
+    "md5": "a36e9fed290ebc529b6bb188551faa32",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "models\\onnx\\R1_unet_resnet34_fp32_qpreproc.onnx",
+    "bytes": 97756305,
+    "sha256": "bb2994041021d4b3e192ce7780ce091742b76bb28ca1fe22c8752174a2ae6a6b",
+    "md5": "857f62b13b21d95f1a32662cb8cdae30",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "models\\onnx\\R1_unet_resnet34_int8.onnx",
+    "bytes": 24704672,
+    "sha256": "a743fe62ae954c026d0ab3492432304baaf1d24eb14b28931f2589d839e4ad5f",
+    "md5": "442a3d3202fcfa4b9330ae626bf5e44d",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "models\\onnx\\R1_unet_resnet34_shapefix.onnx",
+    "bytes": 97745474,
+    "sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+    "md5": "a8d83b66d85c3fd0012f43483e88751d",
+    "git": "non suivi",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r1_unet_resnet34_wce_dice_20261123-032536\\best.pt",
+    "bytes": 97922003,
+    "sha256": "55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957",
+    "md5": "5359dc5679a242d37d2746ef75c0d8b0",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r1_unet_resnet34_wce_dice_20261123-032536\\last.pt",
+    "bytes": 293537163,
+    "sha256": "83c7f819fde5ad037fb50d2d5c35983343913304d140d61312f16e83b8b8ed03",
+    "md5": "0be08192f670018dc74022cf92d0d94a",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r2_deeplabv3plus_resnet50_wce_dice_20261123-042757\\best.pt",
+    "bytes": 107073865,
+    "sha256": "f0d7b4a1c420bfbc55cadd24abc1125d213e056ece6ebb007e2d240540e45dba",
+    "md5": "de48d2d9d3dc251e9be33ee967d6786f",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r2_deeplabv3plus_resnet50_wce_dice_20261123-042757\\last.pt",
+    "bytes": 320666883,
+    "sha256": "9e808d0ca1b2b1e9a6128409a51fe9a5e4810d625b876b263ebe26ba6055e173",
+    "md5": "581115c92e38d047b164a5f6d41beb86",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r3_unet_resnet34_wce_20261123-055437\\best.pt",
+    "bytes": 97921939,
+    "sha256": "6b0ef74e9262a7e573b81f235c9c16fe1214273dcf1e99899a22336c281cf8c7",
+    "md5": "1abe7a9881ce8d2c4ee09be2768ea865",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r3_unet_resnet34_wce_20261123-055437\\last.pt",
+    "bytes": 293538763,
+    "sha256": "b40c26a121783698997853b1b7ba670d766436311462ae12c2fcc4a782973617",
+    "md5": "3db41eef44ecf348fa647c8b43308493",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r4_unet_resnet34_dice_20261123-214352\\best.pt",
+    "bytes": 97921939,
+    "sha256": "8f0136bf2e935e9a42b35f050fe4b6067c83a636a488b0746e3937ccec9d4f52",
+    "md5": "3de78e13abc89ce8db59d39dfd0a008d",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  },
+  {
+    "path": "H:\\Mon Drive\\smartmunicipality-runs\\runs\\r4_unet_resnet34_dice_20261123-214352\\last.pt",
+    "bytes": 293538507,
+    "sha256": "b589ef5820b18d9ce895d393fac4a49cdadfe0c9e97fb6f2817ad47080672652",
+    "md5": "503b389b4e00013de013c11f9633631c",
+    "git": "hors d\u00e9p\u00f4t",
+    "dvc_file": false,
+    "in_cache": false,
+    "in_remote": false
+  }
+]
