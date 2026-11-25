@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  detect:
+    # Les jobs backend / frontend ne tournent que lorsque ces parties sont présentes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.f.outputs.backend }}
+      frontend: ${{ steps.f.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: f
+        run: |
+          echo "backend=$([ -f backend/requirements.txt ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "frontend=$([ -f frontend/smartmunicipality-ai-redesign/package-lock.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Frontend absent du dépôt racine
+        if: steps.f.outputs.frontend != 'true' && vars.FRONTEND_REPOSITORY == ''
+        run: |
+          echo "::warning title=Frontend non testé::frontend/smartmunicipality-ai-redesign est un dépôt Git séparé, absent de ce dépôt. Définir la variable de dépôt FRONTEND_REPOSITORY (owner/nom) pour le tester ici."
+
+
+  ml:
+    # Tests CPU du pipeline ML (données synthétiques, aucun accès à data/ ni au GPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer torch (CPU) puis les dépendances
+        run: |
+          pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Black
+        run: black --check src tests
+      - name: Flake8
+        run: flake8 src tests
+      - name: Pytest
+        run: pytest -q
+
+  compose:
+    # Validation statique de docker-compose.yml (syntaxe, variables, ports) avec des valeurs
+    # factices. Aucune image construite : le modèle ONNX est versionné par DVC, absent de Git.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose config
+        env:
+          SUPABASE_URL: https://ci-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+        run: docker compose -f docker-compose.yml config --quiet
+
+  backend:
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Installer les dépendances
+        run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - name: Black
+        run: black --check backend src
+      - name: Flake8
+        run: flake8 backend src
+      - name: Pytest
+        # Depuis la racine (pytest.ini : pythonpath = .), comme en local. Les tests sur le modèle
+        # réel sont ignorés (skip « modèle ONNX absent (dvc pull) ») : l'ONNX est versionné par DVC.
+        run: pytest backend/tests -q -rs
+
+  frontend:
+    # Application Next.js : frontend/smartmunicipality-ai-redesign/. C'est un dépôt Git SÉPARÉ
+    # (non suivi par ce dépôt) : s'il est absent du checkout, il est récupéré depuis la variable
+    # de dépôt FRONTEND_REPOSITORY (owner/nom ; FRONTEND_REF optionnel, branche par défaut sinon ;
+    # secret FRONTEND_REPO_TOKEN en lecture seule si ce dépôt est privé). Sans elle : job ignoré.
+    needs: detect
+    if: needs.detect.outputs.frontend == 'true' || vars.FRONTEND_REPOSITORY != ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/smartmunicipality-ai-redesign
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupérer le dépôt frontend séparé
+        if: needs.detect.outputs.frontend != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.FRONTEND_REPOSITORY }}
+          ref: ${{ vars.FRONTEND_REF }}
+          path: frontend/smartmunicipality-ai-redesign
+          token: ${{ secrets.FRONTEND_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/smartmunicipality-ai-redesign/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Vitest
+        # Tests isolés (fetch et Supabase simulés). La suite d'intégration sur API réelle reste
+        # ignorée : INTEGRATION_API_URL n'est jamais défini en CI.
+        run: npm test
+      - name: Build Next.js
+        # Valeurs publiques FACTICES : le build n'appelle ni l'API ni Supabase (aucun secret).
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+        run: npm run build
