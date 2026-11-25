@@ -1,0 +1,46 @@
+# Évaluation FINALE sur le Test set (src/models/test.py) — paramètres figés AVANT l'évaluation.
+# Les SHA256 sont ceux mesurés lors de l'audit préalable du 24/11/2026 : un checkpoint
+# différent arrête l'évaluation avant tout chargement.
+
+manifest: data/processed/manifest.csv
+risk_flags: reports/test_risk_flags.csv          # 117 images signalées (proximité temporelle)
+near_duplicates: reports/near_duplicates.csv     # quasi-doublons test ↔ train (dHash <= 4)
+data_dvc_md5: efebef2d85152157d12e2283f78866b9.dir   # version des données (tag data-processed-v1)
+
+expected_counts:          # arrêt si les périmètres calculés diffèrent
+  all: 504                # périmètre PRINCIPAL
+  low_risk: 387           # sans les 117 images signalées
+  no_near_dup: 353        # low_risk sans les 34 quasi-doublons supplémentaires
+
+models:
+  - id: R1
+    label: "R1 U-Net/R34 WCE+Dice"
+    checkpoint: "H:/Mon Drive/smartmunicipality-runs/runs/r1_unet_resnet34_wce_dice_20261123-032536/best.pt"
+    sha256: 55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957
+  - id: R2
+    label: "R2 DeepLabV3+/R50 WCE+Dice"
+    checkpoint: "H:/Mon Drive/smartmunicipality-runs/runs/r2_deeplabv3plus_resnet50_wce_dice_20261123-042757/best.pt"
+    sha256: f0d7b4a1c420bfbc55cadd24abc1125d213e056ece6ebb007e2d240540e45dba
+  - id: R3
+    label: "R3 U-Net/R34 WCE"
+    checkpoint: "H:/Mon Drive/smartmunicipality-runs/runs/r3_unet_resnet34_wce_20261123-055437/best.pt"
+    sha256: 6b0ef74e9262a7e573b81f235c9c16fe1214273dcf1e99899a22336c281cf8c7
+  - id: R4
+    label: "R4 U-Net/R34 Dice"
+    checkpoint: "H:/Mon Drive/smartmunicipality-runs/runs/r4_unet_resnet34_dice_20261123-214352/best.pt"
+    sha256: 8f0136bf2e935e9a42b35f050fe4b6067c83a636a488b0746e3937ccec9d4f52
+
+batch_size: 8                 # comme la validation pendant l'entraînement
+val_check_tolerance: 0.002    # écart max |mIoU val recalculé - enregistré| (GPU -> CPU)
+
+bootstrap:
+  n: 10000                    # tirages
+  seed: 20261124              # numpy PCG64 : résultats reproductibles
+  ci: 0.95                    # IC percentile
+  stratify: source            # tirage avec remise À L'INTÉRIEUR de chaque source
+
+latency:
+  n: 50
+  warmup: 10
+
+qualitative_per_source: 2     # règle FIXE : 2 premières images de chaque source (ordre du manifeste)

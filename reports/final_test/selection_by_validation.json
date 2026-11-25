@@ -1,0 +1,11 @@
+{
+  "critere": "mIoU de validation (fond exclu) enregistré dans chaque best.pt",
+  "val_miou_fg": {
+    "R1": 0.5412031203576317,
+    "R2": 0.5189916763138726,
+    "R3": 0.45691894702870123,
+    "R4": 0.5134211788603387
+  },
+  "best_by_validation": "R1",
+  "written_before_test_inference": true
+}

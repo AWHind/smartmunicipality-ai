@@ -1,0 +1,22 @@
+{
+  "R1": {
+    "recomputed_val_miou_fg": 0.5412031203576317,
+    "stored_val_miou_fg": 0.5412031203576317,
+    "abs_diff": 0.0
+  },
+  "R2": {
+    "recomputed_val_miou_fg": 0.5189915578104298,
+    "stored_val_miou_fg": 0.5189916763138726,
+    "abs_diff": 1.1850344272534841e-07
+  },
+  "R3": {
+    "recomputed_val_miou_fg": 0.4569186880721704,
+    "stored_val_miou_fg": 0.45691894702870123,
+    "abs_diff": 2.589565308297459e-07
+  },
+  "R4": {
+    "recomputed_val_miou_fg": 0.5134213568714139,
+    "stored_val_miou_fg": 0.5134211788603387,
+    "abs_diff": 1.7801107521364656e-07
+  }
+}

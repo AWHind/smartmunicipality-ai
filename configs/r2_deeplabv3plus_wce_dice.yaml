@@ -1,0 +1,27 @@
+# R2 — DeepLabV3+ / ResNet-50 / WCE + Dice (comparaison principale ; encodeur différent de R1)
+# Protocole commun R1–R4 : mêmes données, même résolution, même optimiseur, même
+# calendrier, même graine, même critère de sélection (mIoU validation, fond exclu).
+# ⚠️ epochs / batch_size provisoires : à confirmer après le test de fumée GPU (budget Colab).
+run_name: r2_deeplabv3plus_resnet50_wce_dice
+seed: 42
+data:
+  dataset_config: configs/dataset.yaml
+  manifest: data/processed/manifest.csv
+  image_size: 512
+  num_workers: 2          # Colab : 2 vCPU ; 0 sous Windows en cas d'erreur de multiprocessing
+model:
+  arch: deeplabv3plus
+  encoder: resnet50
+  pretrained: true
+train:
+  epochs: 30
+  batch_size: 8           # identique pour tous les runs ; réduire PARTOUT si "CUDA out of memory"
+  lr: 0.0003
+  weight_decay: 0.0001
+  amp: true
+  augment: true
+  loss: ce_dice  # ce_dice | ce | dice
+  class_weights: true  # true = CE pondérée 1/sqrt(fréquence train) (WCE)
+  patience: 8             # arrêt anticipé sur le mIoU de validation
+mlflow:
+  experiment: smartmunicipality-roads

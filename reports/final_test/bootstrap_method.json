@@ -1,0 +1,7 @@
+{
+  "method": "Bootstrap APPARIÉ, stratifié, sur les images.\n\nMéthode : B tirages ; pour chaque tirage, dans chaque source (strate) de n_s images, on\ntire n_s images avec remise (poids multinomiaux) ; les MÊMES tirages servent aux\n4 modèles (appariement). Pour chaque tirage, les matrices de confusion des images\ntirées sont additionnées (avec leurs poids) puis les métriques sont recalculées\nexactement comme l'estimation ponctuelle (cumul des pixels). IC = percentiles\n(1-ci)/2 et 1-(1-ci)/2 de la distribution bootstrap. Différences par paire A-B\ncalculées tirage par tirage ; p_boot = min(1, 2·min(P(d ≤ 0), P(d ≥ 0))) (bilatéral),\npuis correction de Holm sur les paires, métrique par métrique.\nGénérateur : numpy PCG64(seed) -> résultats identiques à seed identique.\n",
+  "n": 10000,
+  "seed": 20261124,
+  "ci": 0.95,
+  "stratify": "source"
+}
