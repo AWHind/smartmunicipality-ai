@@ -1,0 +1,17 @@
+segmentation-models-pytorch
+albumentations
+numpy
+pandas
+pillow
+pyyaml
+tqdm
+matplotlib
+opencv-python-headless
+mlflow
+dvc
+onnx
+onnxruntime
+requests
+pytest
+black
+flake8

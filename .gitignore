@@ -1,0 +1,43 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+mlflow/
+mlruns/
+# planches d'audit = images du dataset (licence non commerciale) : hors Git, non supprimées (D4)
+reports/figures/
+runs/
+logs/
+node_modules/
+frontend/dist/
+report/build/
+*.aux
+*.log
+/data
+
+# ONNX d'audit : conservés localement, ni Git ni DVC
+models/onnx/R1_unet_resnet34.onnx
+models/onnx/R1_unet_resnet34_fp32_qpreproc.onnx
+
+# --- Exclusions de publication (monorepo) ---------------------------------------------------
+# Secrets et fichiers locaux (seuls les modèles .env.example sont versionnés)
+.env.*
+!.env.example
+*.db
+*.bak
+# Builds et caches du frontend
+.next/
+.next-dev/
+*.tsbuildinfo
+# Split Test : figures et listes de noms d'images (licence du dataset, aucune image publiée)
+reports/final_test/figures/
+reports/final_test/test_images_perimeters.csv
+reports/test_risk_flags.csv
+# Journaux d'exécution contenant des chemins locaux
+reports/final_test/run_info.json
+reports/quantization_r1/exp1_attempt2/quantization_details.json
+# Documentation interne non publiée
+GUIDE_IMPLEMENTATION_VS_CODE.md
+# Illustrations du frontend : origine et licence non confirmées
+frontend/smartmunicipality-ai-redesign/public/images/
