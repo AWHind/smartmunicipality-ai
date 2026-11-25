@@ -1,0 +1,7 @@
+# Outils de test et de qualité du backend.
+# httpx est requis par fastapi.testclient.TestClient (tests de l'API, étape T2).
+-r requirements.txt
+pytest==9.2.0
+httpx==0.28.1
+black==26.10.1
+flake8==7.5.0
