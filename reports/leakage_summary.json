@@ -1,0 +1,44 @@
+{
+  "seuils": {
+    "edmcrack600_max_gap": 3,
+    "crack500_max_seconds": 60,
+    "cracks_and_potholes_max_frames": 10
+  },
+  "val": {
+    "images": 496,
+    "signalees": 99,
+    "faible_risque": 397,
+    "signalees_par_source": {
+      "edmcrack600": 60,
+      "crack500": 38,
+      "cracks-and-potholes-in-road": 1
+    },
+    "images_par_source": {
+      "cracks-and-potholes-in-road": 200,
+      "pothole600": 180,
+      "edmcrack600": 60,
+      "crack500": 50,
+      "gaps384": 4,
+      "cnr-road-dataset": 2
+    },
+    "crack500_sans_horodatage_non_evaluables": 3
+  },
+  "test": {
+    "images": 504,
+    "signalees": 117,
+    "faible_risque": 387,
+    "signalees_par_source": {
+      "edmcrack600": 60,
+      "crack500": 57
+    },
+    "images_par_source": {
+      "crack500": 200,
+      "pothole600": 180,
+      "edmcrack600": 60,
+      "cracks-and-potholes-in-road": 35,
+      "gaps384": 28,
+      "cnr-road-dataset": 1
+    },
+    "crack500_sans_horodatage_non_evaluables": 52
+  }
+}

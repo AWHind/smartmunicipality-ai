@@ -1,0 +1,253 @@
+{
+  "train": {
+    "images": 3340,
+    "masks": 3340,
+    "paires": 3340,
+    "images_sans_masque": 0,
+    "masques_sans_image": 0,
+    "tailles": {
+      "1024x630": 1008,
+      "1024x640": 992,
+      "1920x1080": 833,
+      "400x400": 240,
+      "2560x1440": 229,
+      "1440x2560": 11,
+      "2592x1936": 10,
+      "1200x1200": 2,
+      "1200x675": 2,
+      "1272x636": 2
+    },
+    "images_niveaux_de_gris": 353,
+    "masques_sans_premier_plan": 4,
+    "pixels_hors_tolerance": 0,
+    "masque_taille_differente_image": [],
+    "proportion_pixels_par_classe": {
+      "background": 0.98312,
+      "crack": 0.01242,
+      "pothole": 0.00446
+    },
+    "par_source": {
+      "cnr-road-dataset": {
+        "paires": 17,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 48344617,
+          "crack": 0,
+          "pothole": 10800855
+        }
+      },
+      "crack500": {
+        "paires": 250,
+        "images_avec_rotation_exif": 155,
+        "pixels_par_classe": {
+          "background": 906775109,
+          "crack": 28142011,
+          "pothole": 0
+        }
+      },
+      "cracks-and-potholes-in-road": {
+        "paires": 2000,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 1283751693,
+          "crack": 12390163,
+          "pothole": 4256224
+        }
+      },
+      "edmcrack600": {
+        "paires": 480,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 987901533,
+          "crack": 7426467,
+          "pothole": 0
+        }
+      },
+      "gaps384": {
+        "paires": 353,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 729496081,
+          "crack": 2484719,
+          "pothole": 0
+        }
+      },
+      "pothole600": {
+        "paires": 240,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 35366710,
+          "crack": 0,
+          "pothole": 3033290
+        }
+      }
+    }
+  },
+  "val": {
+    "images": 496,
+    "masks": 496,
+    "paires": 496,
+    "images_sans_masque": 0,
+    "masques_sans_image": 0,
+    "tailles": {
+      "1024x640": 200,
+      "400x400": 180,
+      "1920x1080": 64,
+      "2560x1440": 47,
+      "2592x1936": 3,
+      "1300x1300": 1,
+      "1440x2560": 1
+    },
+    "images_niveaux_de_gris": 4,
+    "masques_sans_premier_plan": 0,
+    "pixels_hors_tolerance": 0,
+    "masque_taille_differente_image": [],
+    "proportion_pixels_par_classe": {
+      "background": 0.98053,
+      "crack": 0.01302,
+      "pothole": 0.00644
+    },
+    "par_source": {
+      "cnr-road-dataset": {
+        "paires": 2,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 4752961,
+          "crack": 0,
+          "pothole": 623439
+        }
+      },
+      "crack500": {
+        "paires": 50,
+        "images_avec_rotation_exif": 35,
+        "pixels_par_classe": {
+          "background": 183696600,
+          "crack": 4618536,
+          "pothole": 0
+        }
+      },
+      "cracks-and-potholes-in-road": {
+        "paires": 200,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 128553922,
+          "crack": 833302,
+          "pothole": 1684776
+        }
+      },
+      "edmcrack600": {
+        "paires": 60,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 123569765,
+          "crack": 846235,
+          "pothole": 0
+        }
+      },
+      "gaps384": {
+        "paires": 4,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 8259335,
+          "crack": 35065,
+          "pothole": 0
+        }
+      },
+      "pothole600": {
+        "paires": 180,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 27974356,
+          "crack": 0,
+          "pothole": 825644
+        }
+      }
+    }
+  },
+  "test": {
+    "images": 504,
+    "masks": 504,
+    "paires": 504,
+    "images_sans_masque": 0,
+    "masques_sans_image": 0,
+    "tailles": {
+      "400x400": 180,
+      "2560x1440": 146,
+      "1920x1080": 88,
+      "3264x2448": 36,
+      "1024x640": 35,
+      "2592x1936": 13,
+      "1440x2560": 2,
+      "1500x1125": 1,
+      "2448x3180": 1,
+      "2448x3168": 1
+    },
+    "images_niveaux_de_gris": 28,
+    "masques_sans_premier_plan": 0,
+    "pixels_hors_tolerance": 0,
+    "masque_taille_differente_image": [],
+    "proportion_pixels_par_classe": {
+      "background": 0.97686,
+      "crack": 0.02061,
+      "pothole": 0.00253
+    },
+    "par_source": {
+      "cnr-road-dataset": {
+        "paires": 1,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 1429088,
+          "crack": 0,
+          "pothole": 258412
+        }
+      },
+      "crack500": {
+        "paires": 200,
+        "images_avec_rotation_exif": 130,
+        "pixels_par_classe": {
+          "background": 896893038,
+          "crack": 22054482,
+          "pothole": 0
+        }
+      },
+      "cracks-and-potholes-in-road": {
+        "paires": 35,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 22477976,
+          "crack": 422666,
+          "pothole": 36958
+        }
+      },
+      "edmcrack600": {
+        "paires": 60,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 123431694,
+          "crack": 984306,
+          "pothole": 0
+        }
+      },
+      "gaps384": {
+        "paires": 28,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 57719959,
+          "crack": 340841,
+          "pothole": 0
+        }
+      },
+      "pothole600": {
+        "paires": 180,
+        "images_avec_rotation_exif": 0,
+        "pixels_par_classe": {
+          "background": 26175237,
+          "crack": 0,
+          "pothole": 2624763
+        }
+      }
+    }
+  },
+  "quasi_doublons_val_vs_train": 77,
+  "quasi_doublons_test_vs_train": 43
+}

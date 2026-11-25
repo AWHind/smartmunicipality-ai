@@ -1,0 +1,39 @@
+root: data            # dataset reçu déjà extrait, NON déplacé
+
+# Dossiers de split d'origine (noms du dataset : training / validation / testing)
+splits:
+  train: data/training
+  val: data/validation
+  test: data/testing
+
+# Chaque split contient un sous-dossier par source, lui-même découpé en images/ et masks/.
+# list_pairs (prepare.py) refuse toute source absente ou non déclarée ici.
+sources:
+  - cnr-road-dataset
+  - crack500
+  - cracks-and-potholes-in-road
+  - edmcrack600
+  - gaps384
+  - pothole600
+layout:
+  images_dir: images
+  masks_dir: masks    # masque = même nom que l'image, extension .png
+
+mask:
+  encoding: rgb       # mesuré : PNG RGB (M2)
+  tolerance: 40       # écart max toléré ; l'échantillon ne montre aucune nuance intermédiaire
+  palette:            # couleurs MESURÉES ; correspondance couleur -> classe DÉDUITE des sources
+    background: [0, 0, 0]
+    crack: [0, 255, 0]      # vert : seule couleur des sources « fissures » (crack500, edmcrack600, gaps384)
+    pothole: [255, 0, 0]    # rouge : seule couleur de pothole600 (nids-de-poule)
+
+# Le premier élément DOIT être le fond (indice 0).
+classes: [background, crack, pothole]
+
+viz_colors:           # couleurs d'AFFICHAGE (RGB), distinctes par classe (P13) — indépendantes de la palette
+  background: [0, 0, 0]
+  crack: [255, 200, 0]
+  pothole: [255, 0, 0]
+
+exif:
+  apply_orientation: false   # M11 : masques alignés sur les dimensions BRUTES ; à confirmer par audit overlays

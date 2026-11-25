@@ -1,0 +1,55 @@
+{
+  "seuil_dhash": 4,
+  "n_paires": 120,
+  "val": {
+    "paires": 77,
+    "sur_total_split": 496,
+    "par_source": {
+      "gaps384": 2,
+      "edmcrack600": 7,
+      "cracks-and-potholes-in-road": 62,
+      "crack500": 3,
+      "pothole600": 3
+    },
+    "meme_source": 72,
+    "fichiers_identiques_md5": 0,
+    "par_distance": {
+      "0": 1,
+      "1": 6,
+      "2": 6,
+      "3": 22,
+      "4": 42
+    },
+    "pixel_mad_64_quantiles": [
+      0.0179,
+      0.1048,
+      0.1798,
+      0.1982
+    ]
+  },
+  "test": {
+    "paires": 43,
+    "sur_total_split": 504,
+    "par_source": {
+      "gaps384": 26,
+      "crack500": 9,
+      "edmcrack600": 7,
+      "pothole600": 1
+    },
+    "meme_source": 38,
+    "fichiers_identiques_md5": 0,
+    "par_distance": {
+      "0": 13,
+      "1": 8,
+      "2": 8,
+      "3": 5,
+      "4": 9
+    },
+    "pixel_mad_64_quantiles": [
+      0.012,
+      0.0595,
+      0.1348,
+      0.3617
+    ]
+  }
+}
