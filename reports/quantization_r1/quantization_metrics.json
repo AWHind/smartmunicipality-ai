@@ -1,0 +1,190 @@
+{
+  "created_utc": "2026-11-24T09:53:06.426519+00:00",
+  "evaluation_set": {
+    "file": "reports/quantization_r1/evaluation_images.csv",
+    "n_images": 431,
+    "split": "validation (hors calibration)",
+    "test_split_accessed": false
+  },
+  "preprocessing": "SegDataset('val') : PIL RGB sans EXIF -> resize 512×512 bilinéaire -> /255 -> normalisation ImageNet -> NCHW float32 ; masque au plus proche voisin",
+  "metric_definition": "src/models/metrics.py : matrice de confusion cumulée sur tous les pixels ; fg = moyenne crack/pothole",
+  "fp32": {
+    "pixel_acc": 0.987160844205427,
+    "miou_fg": 0.5354773750901746,
+    "miou_all": 0.6859892010496639,
+    "dice_fg": 0.6945592437835925,
+    "precision_fg": 0.6540865148302533,
+    "recall_fg": 0.7531056291545595,
+    "iou": {
+      "background": 0.9870128529686426,
+      "crack": 0.4629290640402916,
+      "pothole": 0.6080256861400576
+    },
+    "dice": {
+      "background": 0.993463984386435,
+      "crack": 0.632879714292889,
+      "pothole": 0.7562387732742959
+    },
+    "precision": {
+      "background": 0.994494594284068,
+      "crack": 0.5427153942228202,
+      "pothole": 0.7654576354376864
+    },
+    "recall": {
+      "background": 0.9924355083509215,
+      "crack": 0.7589719332367709,
+      "pothole": 0.7472393250723481
+    },
+    "n_pixels": 112984064
+  },
+  "int8": {
+    "pixel_acc": 0.9872186134143661,
+    "miou_fg": 0.5321721590389749,
+    "miou_all": 0.6838063020309068,
+    "dice_fg": 0.6924895958576094,
+    "precision_fg": 0.6643883457825291,
+    "recall_fg": 0.732917132453107,
+    "iou": {
+      "background": 0.9870745880147705,
+      "crack": 0.46969503100311105,
+      "pothole": 0.5946492870748387
+    },
+    "dice": {
+      "background": 0.9934952557577907,
+      "crack": 0.639173462650316,
+      "pothole": 0.7458057290649027
+    },
+    "precision": {
+      "background": 0.994046824630438,
+      "crack": 0.5632440217859995,
+      "pothole": 0.7655326697790588
+    },
+    "recall": {
+      "background": 0.9929442986460778,
+      "crack": 0.7387643337926415,
+      "pothole": 0.7270699311135723
+    },
+    "n_pixels": 112984064
+  },
+  "delta_int8_minus_fp32": {
+    "miou_fg": -0.003305216051199711,
+    "dice_fg": -0.002069647925983076,
+    "precision_fg": 0.010301830952275881,
+    "recall_fg": -0.020188496701452507,
+    "miou_all": -0.002182899018757123,
+    "pixel_acc": 5.776920893907356e-05,
+    "iou_background": 6.1735046127942e-05,
+    "iou_crack": 0.006765966962819447,
+    "iou_pothole": -0.013376399065218925
+  },
+  "confusion_fp32": [
+    [
+      109684941,
+      429909,
+      406126
+    ],
+    [
+      162114,
+      516658,
+      1962
+    ],
+    [
+      445089,
+      5420,
+      1331845
+    ]
+  ],
+  "confusion_int8": [
+    [
+      109741173,
+      385023,
+      394780
+    ],
+    [
+      175705,
+      502902,
+      2127
+    ],
+    [
+      481516,
+      4942,
+      1295896
+    ]
+  ],
+  "prediction_change": {
+    "pixels_total": 112984064,
+    "pixels_changed": 152537,
+    "pixel_agreement": 0.9986499246477805,
+    "transition_fp32_to_int8": {
+      "classes": [
+        "background",
+        "crack",
+        "pothole"
+      ],
+      "matrix": [
+        [
+          110269223,
+          8589,
+          14332
+        ],
+        [
+          67518,
+          884151,
+          318
+        ],
+        [
+          61653,
+          127,
+          1678153
+        ]
+      ]
+    },
+    "images_with_any_change": 431,
+    "max_pixels_changed_in_one_image": 4373,
+    "logit_max_abs_diff": 9.946708679199219,
+    "logit_mean_abs_diff_mean": 0.1492994667793648
+  },
+  "by_source_miou_fg": {
+    "cnr-road-dataset": {
+      "n_images": 1,
+      "miou_fg_fp32": 0.8005470980019029,
+      "miou_fg_int8": 0.8049597320787816
+    },
+    "crack500": {
+      "n_images": 44,
+      "miou_fg_fp32": 0.6202181150619075,
+      "miou_fg_int8": 0.622168818078528
+    },
+    "cracks-and-potholes-in-road": {
+      "n_images": 174,
+      "miou_fg_fp32": 0.4423045547933776,
+      "miou_fg_int8": 0.44292241091516
+    },
+    "edmcrack600": {
+      "n_images": 52,
+      "miou_fg_fp32": 0.46092005059067304,
+      "miou_fg_int8": 0.46468160295964994
+    },
+    "gaps384": {
+      "n_images": 3,
+      "miou_fg_fp32": 0.08765058258179186,
+      "miou_fg_int8": 0.08967297762478485
+    },
+    "pothole600": {
+      "n_images": 157,
+      "miou_fg_fp32": 0.650629952845635,
+      "miou_fg_int8": 0.6324292709951771
+    }
+  },
+  "acceptance_criteria": {
+    "max_drop_miou_fg": 0.01,
+    "min_pixel_agreement": 0.99,
+    "min_speedup_mean_latency": 1.1
+  },
+  "acceptance_checks": {
+    "miou_fg_drop_ok": true,
+    "pixel_agreement_ok": true,
+    "speedup_ok": true
+  },
+  "candidate_for_next_step": true
+}

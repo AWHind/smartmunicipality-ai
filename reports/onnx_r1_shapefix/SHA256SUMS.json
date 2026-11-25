@@ -1,0 +1,7 @@
+{
+  "parity_metrics.json": "7177463bc6ad1dc1bfa14623c0bf79d7879f8bdb2c692409a4eb25576c3eddde",
+  "shapefix_report.md": "40d80fa9b37b3275d582e69c39efff6dca1d9b99bd5bfe119ec362de97214c76",
+  "../../models/onnx/R1_unet_resnet34_shapefix.onnx": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+  "../../models/onnx/R1_onnx_shapefix_metadata.json": "07ad935bc75d522a5f253d8a35955444c2ae0a610b59113cef2adaac8b84871c",
+  "../../models/onnx/R1_unet_resnet34.onnx": "5351a54133b4b8f9cab59532c5f3fb4f0b54717f291f50cb1e0791da988e0b1d"
+}

@@ -1,0 +1,163 @@
+{
+  "created_utc": "2026-11-24T09:29:20.881704+00:00",
+  "model_id": "R1",
+  "conditions": {
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+    "logical_cpus": 12,
+    "power_plan": "GUID du mode de gestion de l’alimentation : 381b4222-f694-41f0-9685-ff5bb260df2e  (Utilisation normale)",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.13",
+    "power_checks": [
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:27:54.332662+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:28:07.382928+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:28:20.358727+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:28:34.536286+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:28:49.086168+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 81,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:29:04.991908+00:00"
+      },
+      {
+        "ac_online": true,
+        "battery_percent": 82,
+        "battery_charging": true,
+        "battery_saver_on": false,
+        "time_utc": "2026-11-24T09:29:20.881675+00:00"
+      }
+    ],
+    "power_settings_modified": false,
+    "background_processes": "non fermés (Chrome, Google Drive, VS Code actifs)",
+    "torch": "2.15.0+cpu",
+    "onnxruntime": "1.32.0",
+    "torch_threads": 10,
+    "ort_intra_op_threads": 10,
+    "ort_inter_op_threads": 1,
+    "ort_execution_mode": "ORT_SEQUENTIAL",
+    "ort_graph_optimization": "ORT_ENABLE_ALL",
+    "ort_provider": "CPUExecutionProvider",
+    "precision": "FP32 pour les deux moteurs",
+    "batch_size": 1,
+    "input": "data/validation/cnr-road-dataset/images/007.jpg prétraitée (SegDataset val) -> [1,3,512,512] float32",
+    "scope": "modèle seul : sans lecture d'image, prétraitement ni argmax",
+    "warmup_per_engine": 20,
+    "rounds": 5,
+    "measures_per_round_per_engine": 20,
+    "order": "alterné ; ordre des moteurs inversé à chaque tour",
+    "same_mask_on_bench_input": true
+  },
+  "checkpoint": {
+    "path": "H:/Mon Drive/smartmunicipality-runs/runs/r1_unet_resnet34_wce_dice_20261123-032536/best.pt",
+    "sha256": "55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957",
+    "bytes": 97922003
+  },
+  "onnx": {
+    "path": "models/onnx/R1_unet_resnet34_shapefix.onnx",
+    "sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+    "bytes": 97745474
+  },
+  "n_parameters": 24436659,
+  "pytorch": {
+    "n_measures": 100,
+    "latency_ms_mean": 440.4130860000805,
+    "latency_ms_median": 436.67665000066336,
+    "latency_ms_p95": 527.937080000811,
+    "latency_ms_min": 317.5461999999243,
+    "latency_ms_max": 746.7166999995243,
+    "latency_ms_std": 66.72207556523867,
+    "fps_from_mean": 2.270595565363871,
+    "fps_from_median": 2.2900239799826276
+  },
+  "onnxruntime": {
+    "n_measures": 100,
+    "latency_ms_mean": 294.55303400005505,
+    "latency_ms_median": 295.5082999997103,
+    "latency_ms_p95": 329.29626000295684,
+    "latency_ms_min": 253.77650000154972,
+    "latency_ms_max": 363.21999999927357,
+    "latency_ms_std": 23.783572374461116,
+    "fps_from_mean": 3.3949743664830594,
+    "fps_from_median": 3.3839997049185433
+  },
+  "per_round": [
+    {
+      "round": 1,
+      "order": [
+        "pytorch",
+        "onnxruntime"
+      ],
+      "pytorch_mean_ms": 382.20853000002535,
+      "onnxruntime_mean_ms": 266.5590099995825
+    },
+    {
+      "round": 2,
+      "order": [
+        "onnxruntime",
+        "pytorch"
+      ],
+      "onnxruntime_mean_ms": 280.11529499981407,
+      "pytorch_mean_ms": 428.74264500042045
+    },
+    {
+      "round": 3,
+      "order": [
+        "pytorch",
+        "onnxruntime"
+      ],
+      "pytorch_mean_ms": 430.63768000010896,
+      "onnxruntime_mean_ms": 296.8355500001053
+    },
+    {
+      "round": 4,
+      "order": [
+        "onnxruntime",
+        "pytorch"
+      ],
+      "onnxruntime_mean_ms": 306.53055500024493,
+      "pytorch_mean_ms": 488.7355500000922
+    },
+    {
+      "round": 5,
+      "order": [
+        "pytorch",
+        "onnxruntime"
+      ],
+      "pytorch_mean_ms": 471.7410249997556,
+      "onnxruntime_mean_ms": 322.7247600005285
+    }
+  ],
+  "ratio_mean_pytorch_over_ort": 1.4951911376339726,
+  "ratio_median_pytorch_over_ort": 1.4777136547470628
+}

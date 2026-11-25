@@ -1,0 +1,374 @@
+{
+  "source_onnx": {
+    "file": "models/onnx/R1_unet_resnet34.onnx",
+    "sha256": "5351a54133b4b8f9cab59532c5f3fb4f0b54717f291f50cb1e0791da988e0b1d"
+  },
+  "fixed_onnx": {
+    "file": "models/onnx/R1_unet_resnet34_shapefix.onnx",
+    "sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7"
+  },
+  "declared_output_before": [
+    "batch",
+    3,
+    "batch",
+    "Convlogits_dim_3"
+  ],
+  "declared_output_after": [
+    "batch",
+    3,
+    512,
+    512
+  ],
+  "declared_input": [
+    "batch",
+    3,
+    512,
+    512
+  ],
+  "onnx_strict_shape_inference_output": [
+    "batch",
+    3,
+    512,
+    512
+  ],
+  "batches": {
+    "batch1": {
+      "real_output_shape": [
+        1,
+        3,
+        512,
+        512
+      ],
+      "matches_declared": true,
+      "bit_identical_to_original": true
+    },
+    "batch2": {
+      "real_output_shape": [
+        2,
+        3,
+        512,
+        512
+      ],
+      "matches_declared": true,
+      "bit_identical_to_original": true
+    }
+  },
+  "tolerances": {
+    "max_abs_logit_diff": 0.001,
+    "mean_abs_logit_diff": 0.0001,
+    "max_rel_diff_where_abs_ge_1": 0.001,
+    "normalized_max_error": 0.0001,
+    "cosine_similarity_min": 0.999999,
+    "pixel_agreement_min_per_image": 0.995,
+    "preprocessing_max_abs_diff": 0.0001
+  },
+  "validation_sample_rule": "2 premières images de chaque source du split val, ordre du manifeste (identique à l'export)",
+  "validation_per_image": [
+    {
+      "image": "data/validation/cnr-road-dataset/images/007.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 2.574920654296875e-05,
+        "mean_abs_logit_diff": 1.2042834214298637e-06,
+        "max_rel_diff_where_abs_ge_1": 7.59511658543488e-06,
+        "normalized_max_error": 1.4112735016169609e-06,
+        "cosine_similarity": 0.9999999999999438,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 18.24536895751953
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/cnr-road-dataset/images/010.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 2.3543834686279297e-05,
+        "mean_abs_logit_diff": 1.3692318816538318e-06,
+        "max_rel_diff_where_abs_ge_1": 1.995283855649177e-05,
+        "normalized_max_error": 2.200863036705414e-06,
+        "cosine_similarity": 0.9999999999999093,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 10.69754695892334
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/crack500/images/20160222_080850.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 1.0251998901367188e-05,
+        "mean_abs_logit_diff": 8.552675012651889e-07,
+        "max_rel_diff_where_abs_ge_1": 7.648254722880665e-06,
+        "normalized_max_error": 1.0620956345519517e-06,
+        "cosine_similarity": 0.9999999999999757,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 9.652613639831543
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/crack500/images/20160222_115224.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 1.430511474609375e-05,
+        "mean_abs_logit_diff": 8.691153539075458e-07,
+        "max_rel_diff_where_abs_ge_1": 8.682274710736237e-06,
+        "normalized_max_error": 1.4687683460579137e-06,
+        "cosine_similarity": 0.9999999999999746,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 9.739530563354492
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/cracks-and-potholes-in-road/images/919567_RS_290_290RS294095_31286.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 4.1484832763671875e-05,
+        "mean_abs_logit_diff": 1.4789260376346647e-06,
+        "max_rel_diff_where_abs_ge_1": 8.634019650344271e-06,
+        "normalized_max_error": 2.393243676124257e-06,
+        "cosine_similarity": 0.9999999999998994,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 17.334144592285156
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/cracks-and-potholes-in-road/images/919629_RS_290_290RS294095_31595.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 9.584426879882812e-05,
+        "mean_abs_logit_diff": 1.4495675486614346e-06,
+        "max_rel_diff_where_abs_ge_1": 3.0088838684605435e-05,
+        "normalized_max_error": 5.262695594865363e-06,
+        "cosine_similarity": 0.9999999999998866,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 18.212011337280273
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/edmcrack600/images/011.png",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 4.673004150390625e-05,
+        "mean_abs_logit_diff": 1.2895338841190096e-06,
+        "max_rel_diff_where_abs_ge_1": 2.4620640033390373e-05,
+        "normalized_max_error": 1.570119934513059e-06,
+        "cosine_similarity": 0.9999999999999281,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 29.7620849609375
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/edmcrack600/images/024.png",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 5.9604644775390625e-05,
+        "mean_abs_logit_diff": 1.4301607507150038e-06,
+        "max_rel_diff_where_abs_ge_1": 1.2853246516897343e-05,
+        "normalized_max_error": 2.355187007196946e-06,
+        "cosine_similarity": 0.9999999999999091,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 25.307819366455078
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/gaps384/images/valid_0005.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 3.0040740966796875e-05,
+        "mean_abs_logit_diff": 1.1380864179955097e-06,
+        "max_rel_diff_where_abs_ge_1": 1.4602264855057001e-05,
+        "normalized_max_error": 3.1729821330372943e-06,
+        "cosine_similarity": 0.9999999999999433,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 9.467667579650879
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/gaps384/images/valid_0009.jpg",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 2.5272369384765625e-05,
+        "mean_abs_logit_diff": 1.0159562862099847e-06,
+        "max_rel_diff_where_abs_ge_1": 1.5016964425740298e-05,
+        "normalized_max_error": 2.710708713493659e-06,
+        "cosine_similarity": 0.9999999999999623,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 9.323159217834473
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/pothole600/images/0000.png",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 2.193450927734375e-05,
+        "mean_abs_logit_diff": 1.0144150337509927e-06,
+        "max_rel_diff_where_abs_ge_1": 9.735462299431674e-06,
+        "normalized_max_error": 9.15043074201094e-07,
+        "cosine_similarity": 0.9999999999999656,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 23.971012115478516
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    },
+    {
+      "image": "data/validation/pothole600/images/0001.png",
+      "cmp_pytorch_vs_fixed": {
+        "max_abs_logit_diff": 2.0503997802734375e-05,
+        "mean_abs_logit_diff": 9.562712648403249e-07,
+        "max_rel_diff_where_abs_ge_1": 6.329711141006555e-06,
+        "normalized_max_error": 8.355216323252534e-07,
+        "cosine_similarity": 0.9999999999999696,
+        "pixel_agreement": 1.0,
+        "n_pixels_different": 0,
+        "max_margin_at_disagreement": null,
+        "logit_abs_max": 24.540355682373047
+      },
+      "pass": {
+        "max_abs_logit_diff": true,
+        "mean_abs_logit_diff": true,
+        "max_rel_diff_where_abs_ge_1": true,
+        "normalized_max_error": true,
+        "cosine_similarity": true,
+        "pixel_agreement": true
+      },
+      "fixed_vs_original_bit_identical": true,
+      "fixed_vs_original_masks_identical": true
+    }
+  ],
+  "validation_aggregate": {
+    "max_abs_logit_diff": 9.584426879882812e-05,
+    "mean_abs_logit_diff": 1.1725679485152796e-06,
+    "cosine_similarity_min": 0.9999999999998866,
+    "pixel_agreement_min": 1.0,
+    "n_pixels_different_total": 0
+  },
+  "verdict": {
+    "structure_identical_except_output": true,
+    "nodes_identical": true,
+    "initializers_identical": true,
+    "checker_full_check": true,
+    "declared_shapes_coherent": true,
+    "outputs_bit_identical_to_original": true,
+    "parity_validation_pass": true,
+    "overall": true
+  },
+  "test_split_accessed": false
+}

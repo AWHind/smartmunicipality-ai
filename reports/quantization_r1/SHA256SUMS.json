@@ -1,0 +1,18 @@
+{
+  "benchmark.json": "17c2f0b93e98d3c5d2e0cc9a85257eb9fcb721a7ecfae9c565fdfc48ec54fb1f",
+  "calibration_images.csv": "34dff35eaa0447663d9f128082f3bf936b1d7e9b2010ed34ce7da523c0a4f0f4",
+  "evaluation_images.csv": "5f74b46d67165cfa96829e20d1af05a096cc25ae326e839ad7e5256e19bb6660",
+  "exp1_attempt2/quantization_details.json": "54ee8a39ea728cc267aad08407a349799d664432c66afbacd15039c2ca72ab5c",
+  "exp1_attempt2/quantize.log": "72a76d26030fb3010d13b804354d7d81a412a8b351c7989ec6965fa495d77dcd",
+  "figures/latency_fp32_vs_int8.png": "29bcfb7876fab9878e9ecec48aee95e822a7e4d55050706707422c6fed42f6c8",
+  "figures/masks_fp32_vs_int8.png": "d1c7f2dc1265780e320c4663c78d05e574375df564d1ce207b7fc347b086d796",
+  "figures/metrics_fp32_vs_int8.png": "1c99be8dd97429f708d3e763f86e19b6208bf41f9c65d3528b99f5dc2802c27b",
+  "figures/pixels_changed_per_image.png": "1c10a6efd64b91e400c214429e04d2cd2200ec96797be751e778e4ea492ea611",
+  "per_image_comparison.csv": "1907de2363c733f2bf9601d6927d6ddd71175541e7f4776a93e60f80b5a4602a",
+  "quantization_metrics.json": "e98f5f2530aa505f53a2ad936e821b1e602c82e3505b1b85fc7498517f7ac0cc",
+  "quantization_report.md": "2ab147c58bd1236488a3069b74bfc4d9a3c155803afcc6d53d04d3d8d71285af",
+  "quantize.log": "e55d270d8c8922c9e0b68166bb55581c7642a1275927ef93e07242b078ac335e",
+  "../../models/onnx/R1_unet_resnet34_int8.onnx": "a743fe62ae954c026d0ab3492432304baaf1d24eb14b28931f2589d839e4ad5f",
+  "../../models/onnx/R1_unet_resnet34_fp32_qpreproc.onnx": "bb2994041021d4b3e192ce7780ce091742b76bb28ca1fe22c8752174a2ae6a6b",
+  "../../models/onnx/R1_unet_resnet34_shapefix.onnx": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7"
+}

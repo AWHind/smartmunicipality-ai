@@ -1,0 +1,151 @@
+{
+  "model_id": "R1",
+  "onnx_file": "models/onnx/R1_unet_resnet34_shapefix.onnx",
+  "onnx_sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+  "onnx_bytes": 97745474,
+  "opset": 17,
+  "exporter": "torch.onnx.export(dynamo=False) — exporteur historique (TorchScript)",
+  "source_checkpoint": "models/checkpoints/r1_unet_resnet34_wce_dice_20261123-032536/best.pt",
+  "source_checkpoint_tracking": "DVC : models/checkpoints.dvc (remote 'models')",
+  "source_checkpoint_sha256": "55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957",
+  "run_dir": "r1_unet_resnet34_wce_dice_20261123-032536",
+  "mlflow_run_id": "69a484f53cef4da881c2afa05abd6568",
+  "best_epoch": 15,
+  "val_miou_fg": 0.5412031203576317,
+  "training_git_commit": "039eaa4",
+  "data_dvc_md5": "efebef2d85152157d12e2283f78866b9.dir",
+  "export_git_commit": "039eaa4",
+  "export_git_worktree_clean": false,
+  "registry_reference": "smartmunicipality-roads v1 (alias candidate) — non modifié",
+  "architecture": "unet+resnet34",
+  "loss": "ce_dice",
+  "n_parameters": 24436659,
+  "input": {
+    "name": "input",
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      3,
+      512,
+      512
+    ],
+    "layout": "NCHW",
+    "channels": "RGB"
+  },
+  "output": {
+    "name": "logits",
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      3,
+      512,
+      512
+    ],
+    "postprocess": "argmax sur l'axe 1 -> indice de classe"
+  },
+  "onnx_graph_io": {
+    "inputs": [
+      [
+        "input",
+        [
+          "batch",
+          3,
+          512,
+          512
+        ]
+      ]
+    ],
+    "outputs": [
+      [
+        "logits",
+        [
+          "batch",
+          3,
+          512,
+          512
+        ]
+      ]
+    ]
+  },
+  "preprocessing": {
+    "read": "PIL Image.open(...).convert('RGB') — SANS correction d'orientation EXIF",
+    "resize": "cv2.resize -> 512x512, INTER_LINEAR (albumentations A.Resize)",
+    "scale": "x / 255.0",
+    "normalize_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "normalize_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "transpose": "HWC -> CHW, ajout de l'axe batch",
+    "note": "masque produit en 512x512 (pas de remise à la taille d'origine ici)"
+  },
+  "classes": [
+    {
+      "id": 0,
+      "name": "background",
+      "color": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1,
+      "name": "crack",
+      "color": [
+        255,
+        200,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "name": "pothole",
+      "color": [
+        255,
+        0,
+        0
+      ]
+    }
+  ],
+  "parity_verdict": {
+    "structure_identical_except_output": true,
+    "nodes_identical": true,
+    "initializers_identical": true,
+    "checker_full_check": true,
+    "declared_shapes_coherent": true,
+    "outputs_bit_identical_to_original": true,
+    "parity_validation_pass": true,
+    "overall": true
+  },
+  "parity_report": "reports/onnx_r1_shapefix/parity_metrics.json",
+  "exported_at_utc": "2026-11-24T09:18:42.278837+00:00",
+  "versions": {
+    "python": "3.13.13",
+    "torch": "2.15.0+cpu",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0",
+    "segmentation_models_pytorch": "0.6.0",
+    "numpy": "2.5.4",
+    "opencv": "5.1.0"
+  },
+  "dataset": "Pothole Mix v2, DOI 10.17632/kfth5g2xk3.2 (licence non commerciale : data/SOURCE.md)",
+  "derived_from": {
+    "file": "models/onnx/R1_unet_resnet34.onnx",
+    "sha256": "5351a54133b4b8f9cab59532c5f3fb4f0b54717f291f50cb1e0791da988e0b1d",
+    "change": "déclaration de la sortie 'logits' : ['batch', 3, 'batch', 'Convlogits_dim_3'] -> ['batch', 3, 512, 512] (annotation seule ; nœuds, poids, entrée et opset inchangés)",
+    "script": "src/models/onnx_fix_output_shape.py",
+    "fixed_at_utc": "2026-11-24T09:25:27.424345+00:00"
+  },
+  "portable_metadata": {
+    "derived_from_file": "models/onnx/R1_onnx_shapefix_metadata.json",
+    "derived_from_sha256": "07ad935bc75d522a5f253d8a35955444c2ae0a610b59113cef2adaac8b84871c",
+    "change": "source_checkpoint : chemin local remplacé par le chemin du dépôt suivi par DVC (même fichier, SHA256 identique vérifié) ; aucun autre champ modifié",
+    "created_utc": "2026-11-24T10:27:18+00:00"
+  }
+}

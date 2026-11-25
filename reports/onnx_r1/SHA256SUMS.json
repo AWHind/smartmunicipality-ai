@@ -1,0 +1,9 @@
+{
+  "benchmark.json": "1980ff9781f7a5a6371098af75d65cfa77fd09f1771cb1cdb2f6343bcbcc8fb9",
+  "export_report.md": "54344121a13c31154bc48b38447a78989f311e6c472bde1047ded0034fae39b4",
+  "figures/logit_absdiff_hist_val.png": "c00f02113c9c4a35e84a0c0b852a4994939740eece61ac91a2dc784695fe5357",
+  "figures/masks_pytorch_vs_onnx_val.png": "518f35e02dcafa597cae294dc309f239aba4362de7d4f6203891f88b8b39b413",
+  "parity_metrics.json": "dae1741655df4bb58f8a6576f50073f5ea387b09b01be0b7470b00db8cb2f43c",
+  "../../models/onnx/R1_unet_resnet34.onnx": "5351a54133b4b8f9cab59532c5f3fb4f0b54717f291f50cb1e0791da988e0b1d",
+  "../../models/onnx/R1_onnx_metadata.json": "bc1a1135ef222ad2940bda9df1c9be25d00b546467ab715d488c156f18a6845f"
+}
