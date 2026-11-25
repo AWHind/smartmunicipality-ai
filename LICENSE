@@ -1,0 +1,16 @@
+Copyright (c) 2026 AW_Hind. Tous droits réservés.
+
+Ce dépôt (code source, documentation, rapports et configurations) est publié à des fins de
+consultation dans le cadre d'un projet académique. Aucune licence n'est accordée : toute
+reproduction, modification, distribution ou utilisation, en tout ou partie, est interdite sans
+l'autorisation écrite préalable du titulaire des droits.
+
+Éléments tiers non couverts par ce fichier :
+- Le jeu de données Pothole Mix (DOI 10.17632/kfth5g2xk3.2) n'est pas inclus dans ce dépôt. Il est
+  soumis à sa propre licence (usage non commercial avec attribution ; certains sous-ensembles sont
+  réservés à un usage académique).
+- Les bibliothèques et outils utilisés (Python, Node.js et leurs dépendances) restent soumis à leurs
+  licences respectives.
+
+All rights reserved. No license is granted to use, copy, modify or distribute this work without
+prior written permission from the copyright holder.
