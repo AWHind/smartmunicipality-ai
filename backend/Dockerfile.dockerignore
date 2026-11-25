@@ -1,0 +1,12 @@
+# Exclusions propres à backend/Dockerfile (BuildKit : <Dockerfile>.dockerignore).
+# Liste blanche : tout est exclu, puis seuls les fichiers nécessaires au service sont admis.
+# Exclus de fait : data/, mlflow/, mlruns/, models/checkpoints/, notebooks/, frontend/,
+# .venv/, .git/, .env*, rapports, modèle INT8 et ONNX intermédiaires.
+*
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!models/onnx/R1_unet_resnet34_shapefix.onnx
+!models/onnx/R1_onnx_shapefix_metadata_portable.json
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,69 @@
+# SmartMunicipality-AI : backend (FastAPI + ONNX Runtime CPU, modèle R1 FP32) + frontend (Next.js).
+#
+# Prérequis : `dvc pull` (le modèle models/onnx/R1_unet_resnet34_shapefix.onnx est versionné par
+# DVC) puis `cp .env.example .env` et compléter .env (valeurs Supabase PUBLIQUES uniquement).
+# Lancement :  docker compose up --build      Arrêt :  docker compose down
+# Interface : http://localhost:${FRONTEND_PORT:-3000}   API / Swagger : http://localhost:${BACKEND_PORT:-8000}/docs
+#
+# Configuration volontairement « production » (APP_ENV=production) : l'API refuse de démarrer si
+# l'authentification Supabase n'est pas configurée, /predict exige un jeton, CORS sans « * ».
+# Données : volume nommé `sm_data` (base SQLite NEUVE + images/masques), jamais la base locale
+# C:\sm-data. `docker compose down` le conserve ; `docker compose down -v` l'efface.
+# Aucun MLflow, DVC ni jeu de données dans les images : seul le modèle servi est copié.
+
+name: smartmunicipality
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: smartmunicipality-backend:compose
+    environment:
+      APP_ENV: production
+      AUTH_MODE: supabase
+      SUPABASE_URL: ${SUPABASE_URL:?définir SUPABASE_URL dans .env (voir .env.example)}
+      PUBLIC_PREDICT: "false"
+      CORS_ORIGINS: ${PUBLIC_FRONTEND_ORIGIN:-http://localhost:3000}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+      DATABASE_URL: sqlite:////data/smartmunicipality.db
+      STORAGE_DIR: /data/storage
+    volumes:
+      - sm_data:/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    # healthcheck défini dans backend/Dockerfile : « healthy » seulement si le modèle est chargé.
+
+  frontend:
+    build:
+      context: frontend/smartmunicipality-ai-redesign
+      args:
+        # URL de l'API vue par le NAVIGATEUR (pas le nom de service Docker), incorporée au build.
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?définir SUPABASE_URL dans .env (voir .env.example)}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?définir SUPABASE_PUBLISHABLE_KEY dans .env (clé publishable, jamais service-role)}
+        NEXT_PUBLIC_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+    image: smartmunicipality-frontend:compose
+    environment:
+      AUTH_MODE: supabase
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  sm_data:

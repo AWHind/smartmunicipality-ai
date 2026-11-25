@@ -1,0 +1,15 @@
+# Contexte de build du frontend : ni secrets, ni dépendances locales (Windows), ni caches.
+.env
+.env.*
+!.env.example
+node_modules
+.next
+.next-dev
+.git
+.gitignore
+tests
+coverage
+tsconfig.tsbuildinfo
+npm-debug.log*
+Dockerfile
+.dockerignore
