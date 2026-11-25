@@ -1,0 +1,265 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Geist', 'Geist Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;
+  --font-display: var(--font-playfair), 'Playfair Display', Georgia, 'Times New Roman', serif;
+
+
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-forest: var(--forest);
+  --color-forest-foreground: var(--forest-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-severity-low: var(--severity-low);
+  --color-severity-medium: var(--severity-medium);
+  --color-severity-high: var(--severity-high);
+  --color-severity-critical: var(--severity-critical);
+  --color-success: var(--success);
+  --color-surface: var(--surface);
+  --color-landing-forest: var(--landing-forest);
+  --color-landing-deep-emerald: var(--landing-deep-emerald);
+  --color-landing-emerald: var(--landing-emerald);
+  --color-landing-bright: var(--landing-bright);
+  --color-landing-soft-mint: var(--landing-soft-mint);
+  --color-landing-light-mint: var(--landing-light-mint);
+  --color-landing-white: var(--landing-white);
+  --color-landing-ink: var(--landing-ink);
+  --color-landing-muted: var(--landing-muted);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-scan: scan 3.2s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+
+  @keyframes scan {
+    0%,
+    100% {
+      transform: translateY(0%);
+      opacity: 0;
+    }
+    10%,
+    90% {
+      opacity: 1;
+    }
+    50% {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes ping-slow {
+    75%,
+    100% {
+      transform: scale(2.2);
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  /* Turquoise and coral civic palette with a quiet charcoal foundation. */
+  --brand: #168C91;
+  --brand-dark: #126E73;
+  --forest: #263B40;
+  --forest-foreground: #F7F8F6;
+  --warning: #FF9078;
+  --warning-foreground: #263B40;
+  --success: #168C91;
+  --surface: #FFFFFF;
+
+  --landing-forest: #263B40;
+  --landing-deep-emerald: #126E73;
+  --landing-emerald: #168C91;
+  --landing-bright: #FF9078;
+  --landing-soft-mint: #DFF2EF;
+  --landing-light-mint: #F7F8F6;
+  --landing-white: #FFFFFF;
+  --landing-ink: #263B40;
+  --landing-muted: #68777A;
+
+  --background: #F7F8F6;
+  --foreground: #263B40;
+  --card: #FFFFFF;
+  --card-foreground: #263B40;
+  --popover: #FFFFFF;
+  --popover-foreground: #263B40;
+  --primary: #168C91;
+  --primary-foreground: #FFFFFF;
+  --secondary: #E9F2EF;
+  --secondary-foreground: #263B40;
+  --muted: #EFF2EF;
+  --muted-foreground: #657477;
+  --accent: #FFE0CE;
+  --accent-foreground: #754B42;
+  --destructive: #B9574D;
+  --border: #DEE7E3;
+  --input: #C8D4D1;
+  --ring: #55B9B0;
+  --chart-1: #168C91;
+  --chart-2: #FF9078;
+  --chart-3: #55B9B0;
+  --chart-4: #D8A68E;
+  --chart-5: #263B40;
+  --severity-low: #7D8A8B;
+  --severity-medium: #FF9078;
+  --severity-high: #E37765;
+  --severity-critical: #9B4E49;
+  --radius: 1.125rem;
+  --sidebar: #263B40;
+  --sidebar-foreground: #F7F8F6;
+  --sidebar-primary: #FF9078;
+  --sidebar-primary-foreground: #263B40;
+  --sidebar-accent: #344E53;
+  --sidebar-accent-foreground: #F7F8F6;
+  --sidebar-border: #496166;
+  --sidebar-ring: #55B9B0;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Bold italic display type for headings. Left unlayered on purpose so it wins over the
+ * tight sans-serif tracking and semibold utilities already set on heading elements.
+ */
+h1,
+h2,
+h3:not(.font-mono),
+[data-slot='card-title'],
+.font-display-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  font-feature-settings: 'liga', 'dlig';
+}
+
+.display-highlight {
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--forest) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--forest) 6%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Keep map tiles slightly desaturated so status colors remain easy to distinguish. */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--background);
+}
+.leaflet-tile-pane {
+  filter: saturate(0.62) contrast(0.98);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  border-radius: 14px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 12px 34px -14px rgb(38 59 64 / 0.28);
+}
+.leaflet-bar,
+.leaflet-bar a {
+  border-color: var(--border) !important;
+}
+.leaflet-control-zoom a {
+  color: var(--foreground) !important;
+  background-color: var(--card) !important;
+}
+.leaflet-control-zoom a:hover {
+  background-color: var(--secondary) !important;
+}
+.leaflet-container a {
+  color: var(--primary);
+}
+.leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.86);
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.auth-shell {
+  background-image:
+    radial-gradient(ellipse at 14% 0%, rgb(85 185 176 / 0.24), transparent 42%),
+    radial-gradient(ellipse at 88% 100%, rgb(255 144 120 / 0.16), transparent 38%);
+}

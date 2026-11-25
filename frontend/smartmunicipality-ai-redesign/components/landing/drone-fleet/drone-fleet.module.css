@@ -1,0 +1,579 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  contain: layout paint;
+}
+
+.dark {
+  --scan-rgb: 92 222 210;
+  --hud-bg: rgb(16 34 38 / 0.62);
+  --hud-fg: #dff2ef;
+  --hud-border: rgb(92 222 210 / 0.4);
+  --halo-alpha: 0.2;
+  --shadow-alpha: 0.38;
+}
+
+.light {
+  --scan-rgb: 22 140 145;
+  --hud-bg: rgb(255 255 255 / 0.82);
+  --hud-fg: #126e73;
+  --hud-border: rgb(22 140 145 / 0.3);
+  --halo-alpha: 0.12;
+  --shadow-alpha: 0.2;
+}
+
+.layer[data-paused='true'] *,
+.layer[data-paused='true'] *::before,
+.layer[data-paused='true'] *::after {
+  animation-play-state: paused !important;
+}
+
+.desktopOnly,
+.tabletUp {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .tabletUp {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktopOnly {
+    display: block;
+  }
+
+  .marker.desktopOnly {
+    display: flex;
+  }
+}
+
+/* Hero stacks its own background art, so the fleet sits between that art and the content. */
+.elevated {
+  z-index: 3;
+}
+
+/* Flight path: five waypoints supplied per drone through custom properties. */
+/*
+ * Motion is split across nested layers with unrelated periods so the paths never
+ * line up: horizontal travel, vertical lift, a gentle float and a slow bank.
+ */
+.drone {
+  --scale: 0.72;
+  --s: calc(var(--size) * var(--scale));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--s);
+  opacity: var(--opacity, 1);
+  animation: flight-x var(--dur) var(--ease-x) var(--delay) infinite;
+  will-change: transform;
+}
+
+@media (min-width: 768px) {
+  .drone {
+    --scale: 0.88;
+  }
+}
+
+@media (min-width: 1280px) {
+  .drone {
+    --scale: 1;
+  }
+}
+
+.lift {
+  position: relative;
+  animation: flight-y var(--dur-y) cubic-bezier(0.37, 0, 0.63, 1) var(--delay) infinite alternate;
+  will-change: transform;
+}
+
+.bob {
+  animation: bob var(--bob) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+.attitude {
+  position: relative;
+  transform-origin: 50% 45%;
+  animation: bank var(--bank-dur) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+/* Soft ambient light around the airframe, drawn with a gradient instead of a filter. */
+.halo {
+  position: absolute;
+  inset: -38% -18%;
+  z-index: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--scan-rgb) / var(--halo-alpha)), rgb(var(--scan-rgb) / 0) 72%);
+}
+
+/* Shadow cast below the drone; it shrinks as the drone floats upward. */
+.castShadow {
+  position: absolute;
+  top: calc(var(--s) * 0.82);
+  left: 18%;
+  width: 64%;
+  height: calc(var(--s) * 0.12);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(6 16 18 / var(--shadow-alpha)), rgb(6 16 18 / 0));
+  animation: shadow-breathe var(--bob) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+.svg {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.spin,
+.spinReverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 0.17s linear infinite;
+}
+
+.spinReverse {
+  animation-direction: reverse;
+  animation-duration: 0.19s;
+}
+
+.navRed,
+.navGreen {
+  animation: nav-blink 1.6s steps(1, end) infinite;
+}
+
+.navGreen {
+  animation-delay: 0.8s;
+}
+
+.strobe {
+  animation: strobe 2.2s linear infinite;
+}
+
+/* Scanning beam projected below the gimbal camera. */
+.beam {
+  position: absolute;
+  top: calc(var(--s) * 0.4);
+  left: 50%;
+  z-index: 1;
+  width: calc(var(--s) * 1.3);
+  height: calc(var(--s) * 1.2);
+  translate: -50% 0;
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, rgb(var(--scan-rgb) / 0.42), rgb(var(--scan-rgb) / 0.02));
+  transform-origin: top center;
+  animation: beam 4.6s ease-in-out infinite;
+}
+
+.beam::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: rgb(var(--scan-rgb) / 0.85);
+  box-shadow: 0 0 8px rgb(var(--scan-rgb) / 0.8);
+  animation: sweep 2.3s ease-in-out infinite;
+}
+
+.radar {
+  position: absolute;
+  top: calc(var(--s) * 1.6);
+  left: 50%;
+  z-index: 1;
+  width: calc(var(--s) * 1.3);
+  aspect-ratio: 4 / 1;
+  translate: -50% -50%;
+  border: 1px solid rgb(var(--scan-rgb) / 0.45);
+  border-radius: 50%;
+}
+
+.radar::before,
+.radar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(var(--scan-rgb) / 0.7);
+  border-radius: 50%;
+  animation: radar 3s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.radar::after {
+  animation-delay: 1.5s;
+}
+
+.radarCore {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: rgb(var(--scan-rgb));
+  box-shadow: 0 0 10px rgb(var(--scan-rgb) / 0.9);
+}
+
+.label {
+  position: absolute;
+  top: 4%;
+  left: calc(100% + 6px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--hud-border);
+  border-radius: 999px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  animation: label-cycle 11s ease-in-out var(--label-delay, 0s) infinite;
+}
+
+.labelDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(var(--scan-rgb));
+  box-shadow: 0 0 6px rgb(var(--scan-rgb));
+  animation: nav-blink 1.2s steps(1, end) infinite;
+}
+
+/* Tracking tether from the drone to a detected object. */
+.tether {
+  position: absolute;
+  top: calc(var(--s) * 0.42);
+  z-index: 1;
+  width: calc(var(--s) * 1.15);
+  height: calc(var(--s) * 1.05);
+}
+
+.tetherLeft {
+  right: 50%;
+}
+
+.tetherRight {
+  left: 50%;
+  scale: -1 1;
+}
+
+.tetherSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tetherLine {
+  stroke: rgb(var(--scan-rgb) / 0.75);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+  fill: none;
+  animation: dash 1.4s linear infinite;
+}
+
+.target {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  translate: -50% 50%;
+  animation: target-pulse 2.4s ease-in-out infinite;
+}
+
+.tetherRight .target {
+  scale: -1 1;
+}
+
+.target::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) top left / 7px 1.5px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) top left / 1.5px 7px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) top right / 7px 1.5px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) top right / 1.5px 7px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) bottom left / 7px 1.5px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) bottom left / 1.5px 7px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) bottom right / 7px 1.5px,
+    linear-gradient(rgb(var(--scan-rgb)) 0 0) bottom right / 1.5px 7px;
+  background-repeat: no-repeat;
+}
+
+.target::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #ff9078;
+  box-shadow: 0 0 8px #ff9078;
+}
+
+.targetLabel {
+  position: absolute;
+  bottom: -26px;
+  left: -12px;
+  padding: 2px 6px;
+  border: 1px solid var(--hud-border);
+  border-radius: 4px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transform-origin: left center;
+}
+
+/* Static GPS tracking points scattered through open space. */
+.marker {
+  position: absolute;
+  top: var(--my);
+  left: var(--mx);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.markerDot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--scan-rgb));
+  box-shadow: 0 0 10px rgb(var(--scan-rgb) / 0.85);
+}
+
+.markerDot::before,
+.markerDot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1px solid rgb(var(--scan-rgb) / 0.7);
+  border-radius: 50%;
+  animation: ping 2.8s cubic-bezier(0, 0, 0.2, 1) var(--ping-delay, 0s) infinite;
+}
+
+.markerDot::after {
+  animation-delay: calc(var(--ping-delay, 0s) + 1.4s);
+}
+
+.markerLabel {
+  color: rgb(var(--scan-rgb) / 0.95);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+@keyframes flight-x {
+  0% {
+    transform: translate3d(var(--x0), 0, 0);
+  }
+  25% {
+    transform: translate3d(var(--x1), 0, 0);
+  }
+  50% {
+    transform: translate3d(var(--x2), 0, 0);
+  }
+  75% {
+    transform: translate3d(var(--x3), 0, 0);
+  }
+  100% {
+    transform: translate3d(var(--x4), 0, 0);
+  }
+}
+
+@keyframes flight-y {
+  0% {
+    transform: translate3d(0, var(--y0), 0);
+  }
+  25% {
+    transform: translate3d(0, var(--y1), 0);
+  }
+  50% {
+    transform: translate3d(0, var(--y2), 0);
+  }
+  75% {
+    transform: translate3d(0, var(--y3), 0);
+  }
+  100% {
+    transform: translate3d(0, var(--y4), 0);
+  }
+}
+
+@keyframes bank {
+  0% {
+    transform: rotate(calc(var(--tilt) * 0.45)) translateX(-2px);
+  }
+  50% {
+    transform: rotate(calc(var(--tilt) * 1.05)) translateX(2px);
+  }
+  100% {
+    transform: rotate(calc(var(--tilt) * 0.2)) translateX(-1px);
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes shadow-breathe {
+  from {
+    transform: scale(0.82);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nav-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes strobe {
+  0%,
+  6%,
+  12%,
+  100% {
+    opacity: 0.1;
+  }
+  3%,
+  9% {
+    opacity: 1;
+  }
+}
+
+@keyframes beam {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scaleY(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes sweep {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(calc(var(--s) * 1.15));
+  }
+}
+
+@keyframes radar {
+  from {
+    transform: scale(0.35);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  to {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+
+@keyframes label-cycle {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  14%,
+  62% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes target-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    display: none;
+  }
+}

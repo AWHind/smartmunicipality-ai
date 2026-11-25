@@ -1,0 +1,676 @@
+.hero {
+  position: relative;
+  min-height: max(650px, calc(100svh - 4.5rem));
+  background: #263B40;
+  isolation: isolate;
+}
+
+.backgroundImage {
+  object-position: 58% center;
+}
+
+.overlay {
+  background:
+    linear-gradient(90deg, rgba(38, 59, 64, 0.96) 0%, rgba(38, 59, 64, 0.88) 31%, rgba(38, 59, 64, 0.58) 55%, rgba(38, 59, 64, 0.1) 100%),
+    linear-gradient(0deg, rgba(38, 59, 64, 0.72) 0%, transparent 52%);
+}
+
+.ambient {
+  background:
+    radial-gradient(ellipse at 76% 42%, rgba(85, 185, 176, 0.22), transparent 29%),
+    radial-gradient(ellipse at 57% 8%, rgba(255, 144, 120, 0.18), transparent 31%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.cityGrid {
+  background-image: radial-gradient(rgba(247, 248, 246, 0.34) 0.65px, transparent 0.65px);
+  background-position: right 22% top 18%;
+  background-size: 28px 28px;
+  mask-image: linear-gradient(90deg, transparent 32%, rgba(0, 0, 0, 0.5) 72%, transparent 100%);
+  opacity: 0.26;
+  pointer-events: none;
+}
+
+.flowSvg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0.68;
+  pointer-events: none;
+}
+
+.routeBase,
+.routeLine {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.routeBase {
+  stroke: #55B9B0;
+  stroke-opacity: 0.2;
+  stroke-width: 1.2;
+}
+
+.routeLine {
+  stroke: url(#hero-flow-gradient);
+  stroke-dasharray: 2 16;
+  stroke-width: 2.2;
+}
+
+.routeOne {
+  animation: hero-flow 27s linear infinite;
+}
+
+.routeTwo {
+  animation: hero-flow 34s linear infinite reverse;
+}
+
+.locationPoint {
+  fill: #F7F8F6;
+  stroke: #168C91;
+  stroke-width: 5;
+  stroke-opacity: 0.34;
+  animation: hero-pulse 3.4s ease-in-out infinite;
+}
+
+.locationPointDelayed {
+  animation-delay: 1.1s;
+}
+
+.heroContent {
+  animation: hero-enter 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.glassCard {
+  border: 1px solid rgba(247, 248, 246, 0.2);
+  background: rgba(38, 59, 64, 0.54);
+  box-shadow: 0 18px 60px -28px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.floatMonitor {
+  animation: hero-float 7s ease-in-out infinite;
+}
+
+.floatRoad {
+  animation: hero-float 8s ease-in-out -2.5s infinite;
+}
+
+.floatInsight {
+  animation: hero-float 7.5s ease-in-out -1.2s infinite;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #FF9078;
+  box-shadow: 0 0 12px rgba(255, 144, 120, 0.7);
+}
+
+@keyframes hero-flow {
+  to {
+    stroke-dashoffset: -432;
+  }
+}
+
+@keyframes hero-pulse {
+  0%,
+  100% {
+    opacity: 0.66;
+    r: 4;
+  }
+  50% {
+    opacity: 1;
+    r: 6;
+  }
+}
+
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.droneScene {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.droneFlight {
+  --drone-travel: 32vw;
+  position: absolute;
+  top: 17%;
+  left: 39%;
+  width: clamp(230px, 25vw, 340px);
+  height: 310px;
+  opacity: 0.92;
+  transform-origin: 52% 24%;
+  animation: drone-flight 18s cubic-bezier(0.44, 0.02, 0.56, 0.98) infinite alternate;
+  will-change: transform;
+}
+
+.airframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 176px;
+  transform: perspective(850px) rotateX(18deg) rotateZ(-5deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 15px 15px rgba(7, 20, 23, 0.44));
+}
+
+.arm {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  z-index: 1;
+  width: 34%;
+  height: 8px;
+  border: 1px solid rgba(173, 213, 208, 0.42);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #53676a 0%, #182a2d 55%, #101b1d 100%);
+  box-shadow: 0 2px 5px rgba(5, 14, 16, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transform-origin: 0 50%;
+}
+
+.armNorthWest {
+  transform: rotate(215deg);
+}
+
+.armNorthEast {
+  transform: rotate(325deg);
+}
+
+.armSouthWest {
+  transform: rotate(145deg);
+}
+
+.armSouthEast {
+  transform: rotate(35deg);
+}
+
+.rotor {
+  position: absolute;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(180, 225, 220, 0.4);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(31, 54, 57, 0.95) 0 12%, rgba(61, 87, 89, 0.36) 13% 52%, rgba(85, 185, 176, 0.12) 53% 100%);
+  box-shadow: 0 0 13px rgba(85, 185, 176, 0.12), inset 0 0 8px rgba(209, 255, 248, 0.12);
+}
+
+.rotor::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(188, 238, 232, 0.5);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a4e8df, #176e70 72%);
+  box-shadow: 0 0 8px rgba(85, 185, 176, 0.5);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.rotorNorthWest {
+  top: 3%;
+  left: 13%;
+}
+
+.rotorNorthEast {
+  top: 3%;
+  right: 13%;
+}
+
+.rotorSouthWest {
+  bottom: 3%;
+  left: 13%;
+}
+
+.rotorSouthEast {
+  right: 13%;
+  bottom: 3%;
+}
+
+.propeller {
+  position: absolute;
+  inset: 0;
+  display: block;
+  animation: propeller-spin 95ms linear infinite;
+}
+
+.propeller::before {
+  position: absolute;
+  top: 44%;
+  left: 2%;
+  width: 96%;
+  height: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(208, 246, 241, 0.76) 22%, rgba(112, 178, 174, 0.58) 76%, transparent 100%);
+  content: '';
+  filter: blur(0.8px);
+  transform-origin: 50% 50%;
+}
+
+.fuselage {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  z-index: 3;
+  width: 27%;
+  height: 38%;
+  border: 1px solid rgba(174, 222, 216, 0.54);
+  border-radius: 24% 24% 34% 34%;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.24), transparent 27%),
+    linear-gradient(145deg, #52666a 0%, #24383b 26%, #111f22 70%, #3d5558 100%);
+  box-shadow: 0 6px 12px rgba(5, 14, 16, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  clip-path: polygon(23% 0, 77% 0, 100% 58%, 70% 100%, 30% 100%, 0 58%);
+  transform: translate(-50%, -50%) rotate(-7deg);
+}
+
+.fuselage::after {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  width: 1px;
+  height: 44%;
+  background: linear-gradient(180deg, rgba(184, 230, 225, 0.76), transparent);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.cameraGimbal {
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  z-index: 4;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid rgba(190, 226, 222, 0.55);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #718184, #1a292c 67%);
+  box-shadow: 0 8px 12px rgba(2, 10, 12, 0.6), 0 0 11px rgba(85, 185, 176, 0.22);
+  transform: translateX(-50%);
+}
+
+.cameraLens {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(182, 244, 235, 0.72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #86e2db 0 10%, #1c7074 28%, #071416 72%);
+  box-shadow: 0 0 9px rgba(85, 185, 176, 0.7);
+}
+
+.droneLed {
+  position: absolute;
+  top: 51%;
+  left: 35%;
+  z-index: 4;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #55b9b0;
+  box-shadow: 0 0 9px rgba(85, 185, 176, 0.95);
+}
+
+.scanCone {
+  position: absolute;
+  top: 100px;
+  left: 50%;
+  z-index: 0;
+  width: 220px;
+  height: 145px;
+  background: linear-gradient(180deg, rgba(85, 185, 176, 0.24), rgba(47, 191, 197, 0.08) 56%, transparent 100%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  filter: blur(6px);
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  animation: scan-beam 4.8s ease-in-out infinite;
+}
+
+.scanRadar {
+  position: absolute;
+  top: 220px;
+  left: 50%;
+  width: 224px;
+  height: 60px;
+  border: 1px solid rgba(85, 185, 176, 0.56);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(85, 185, 176, 0.12), transparent 68%);
+  box-shadow: 0 0 26px rgba(47, 191, 197, 0.16), inset 0 0 14px rgba(85, 185, 176, 0.12);
+  transform: translateX(-50%);
+}
+
+.scanRadar::before,
+.scanRadar::after {
+  position: absolute;
+  inset: 7px 18px;
+  border: 1px solid rgba(85, 185, 176, 0.4);
+  border-radius: 50%;
+  content: '';
+}
+
+.scanRadar::after {
+  inset: 15px 42px;
+  border-color: rgba(255, 144, 120, 0.56);
+}
+
+.radarSweep {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 90px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #55b9b0 80%, transparent);
+  box-shadow: 0 0 9px #55b9b0;
+  transform-origin: left center;
+  animation: radar-sweep 3.6s linear infinite;
+}
+
+.detectionPoint {
+  position: absolute;
+  top: 44%;
+  left: 63%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #f7f8f6;
+  border-radius: 50%;
+  background: #ff9078;
+  box-shadow: 0 0 0 5px rgba(255, 144, 120, 0.17), 0 0 12px rgba(255, 144, 120, 0.75);
+  animation: detection-pulse 2.2s ease-in-out infinite;
+}
+
+.detectionLabel,
+.droneHud,
+.scanAreaLabel {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid rgba(247, 248, 246, 0.18);
+  background: rgba(22, 42, 45, 0.62);
+  box-shadow: 0 8px 24px rgba(3, 12, 14, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: rgba(247, 248, 246, 0.9);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.droneHud {
+  top: 15px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 7px 10px;
+}
+
+.droneStatusDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #55b9b0;
+  box-shadow: 0 0 10px rgba(85, 185, 176, 0.78);
+}
+
+.liveLabel {
+  top: 142px;
+  right: auto;
+  left: -13px;
+  animation: hero-float 4.2s ease-in-out infinite;
+}
+
+.scanAreaLabel {
+  top: 235px;
+  right: 8px;
+  border-color: rgba(85, 185, 176, 0.35);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: #b9efea;
+}
+
+.detectionLabel {
+  top: 50px;
+  left: 64%;
+  border-color: rgba(255, 144, 120, 0.35);
+  border-radius: 4px;
+  padding: 6px 7px;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  color: #ffd0c3;
+}
+
+@keyframes drone-flight {
+  0% {
+    transform: translate3d(0, 9px, 0) rotate(-1.8deg) scale(0.94);
+  }
+  50% {
+    transform: translate3d(15vw, -7px, 0) rotate(1.2deg) scale(1);
+  }
+  100% {
+    transform: translate3d(var(--drone-travel), 4px, 0) rotate(-0.8deg) scale(0.97);
+  }
+}
+
+@keyframes drone-flight-compact {
+  0% {
+    transform: translate3d(0, 5px, 0) rotate(1deg) scale(0.94);
+  }
+  50% {
+    transform: translate3d(-7vw, -4px, 0) rotate(-1.4deg) scale(1);
+  }
+  100% {
+    transform: translate3d(var(--drone-travel), 4px, 0) rotate(0.7deg) scale(0.96);
+  }
+}
+
+@keyframes propeller-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes scan-beam {
+  0%,
+  100% {
+    opacity: 0.52;
+    transform: translateX(-50%) scaleX(0.88);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateX(-50%) scaleX(1.08);
+  }
+}
+
+@keyframes radar-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes detection-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(255, 144, 120, 0.12), 0 0 8px rgba(255, 144, 120, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(255, 144, 120, 0.02), 0 0 13px rgba(255, 144, 120, 0.9);
+  }
+}
+
+@media (max-width: 1100px) {
+  .droneFlight {
+    --drone-travel: -18vw;
+    top: 10%;
+    left: 55%;
+    width: clamp(190px, 27vw, 270px);
+    opacity: 0.54;
+    animation-name: drone-flight-compact;
+    animation-duration: 16s;
+  }
+}
+
+@media (max-width: 767px) {
+  .droneFlight {
+    --drone-travel: -12vw;
+    top: 5%;
+    left: 52%;
+    width: clamp(150px, 39vw, 205px);
+    height: 240px;
+    opacity: 0.42;
+    animation-duration: 14s;
+  }
+
+  .airframe {
+    height: 126px;
+  }
+
+  .arm {
+    height: 6px;
+  }
+
+  .rotor {
+    width: 36px;
+    height: 36px;
+  }
+
+  .rotorNorthWest,
+  .rotorNorthEast {
+    top: 2%;
+  }
+
+  .rotorSouthWest,
+  .rotorSouthEast {
+    bottom: 2%;
+  }
+
+  .cameraGimbal {
+    width: 21px;
+    height: 21px;
+  }
+
+  .cameraLens {
+    width: 10px;
+    height: 10px;
+  }
+
+  .scanCone {
+    top: 78px;
+    width: 152px;
+    height: 112px;
+    opacity: 0.74;
+  }
+
+  .scanRadar {
+    top: 177px;
+    width: 152px;
+    height: 42px;
+  }
+
+  .scanRadar::before {
+    inset: 5px 13px;
+  }
+
+  .scanRadar::after {
+    inset: 11px 29px;
+  }
+
+  .radarSweep {
+    width: 58px;
+  }
+
+  .droneHud {
+    top: 9px;
+    right: -10px;
+    padding: 6px 8px;
+    font-size: 7px;
+  }
+
+  .liveLabel,
+  .scanAreaLabel,
+  .detectionLabel {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .droneFlight,
+  .droneFlight *,
+  .droneFlight *::before,
+  .droneFlight *::after {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero {
+    min-height: max(680px, calc(100svh - 4.5rem));
+  }
+
+  .backgroundImage {
+    object-position: 62% center;
+  }
+
+  .overlay {
+    background:
+      linear-gradient(180deg, rgba(38, 59, 64, 0.38) 0%, rgba(38, 59, 64, 0.8) 28%, rgba(38, 59, 64, 0.97) 70%, #263B40 100%),
+      linear-gradient(90deg, rgba(38, 59, 64, 0.28), transparent 80%);
+  }
+
+  .flowSvg {
+    opacity: 0.32;
+  }
+
+  .cityGrid {
+    opacity: 0.14;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero *,
+  .hero *::before,
+  .hero *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
