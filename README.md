@@ -186,13 +186,39 @@ cp .env.example .env              # renseigner SUPABASE_URL et SUPABASE_PUBLISHA
 docker compose up --build
 ```
 
-- Interface : <http://localhost:3000> — API : <http://localhost:8000/docs>.
+- Interface : <http://localhost:3000> — API (poste local uniquement) : <http://127.0.0.1:8000/docs>.
+- Le navigateur n'appelle que le frontend : les requêtes `/api/backend/...` sont relayées par le
+  serveur Next.js vers `http://backend:8000` sur le réseau Docker interne. Aucune URL d'API n'est
+  incorporée au build et le CORS n'intervient pas pour l'application.
 - Configuration de production : authentification obligatoire, `/predict` protégé, conteneurs en
   lecture seule, utilisateurs non root.
-- Les données sont conservées dans le volume `sm_data` (base SQLite neuve) ; `docker compose down -v`
-  les supprime.
-- Si les ports 8000 / 3000 sont occupés, modifier `BACKEND_PORT`, `FRONTEND_PORT` et les URL
-  correspondantes dans `.env` (voir `.env.example`).
+- Données (base SQLite et fichiers) : par défaut, volume `sm_data` avec une base neuve propre à
+  Docker (`docker compose down -v` la supprime). Pour utiliser un dossier existant, définir
+  `SM_DATA_DIR` dans `.env` — jamais pendant qu'une autre API locale utilise la même base.
+- Si les ports 3000 / 8000 sont occupés, modifier `FRONTEND_PORT`, `BACKEND_PORT` et
+  `PUBLIC_FRONTEND_ORIGIN` dans `.env` (voir `.env.example`) ; aucune reconstruction n'est nécessaire.
+
+**Prérequis** : le fichier `models/onnx/R1_unet_resnet34_shapefix.onnx` (`dvc pull`) est copié dans
+l'image backend au build ; sans lui, le build échoue. Le frontend télécharge les polices Google au
+build (accès réseau requis).
+
+**Healthchecks** : le backend n'est `healthy` que si le modèle ONNX est chargé (empreinte SHA-256
+vérifiée) ; le frontend ne démarre qu'une fois le backend `healthy`, puis répond sur `/`.
+
+**Déploiement manuel et vérification**
+
+```bash
+docker compose build                          # images smartmunicipality-{backend,frontend}:compose
+docker compose up -d
+docker compose ps                             # backend et frontend « healthy »
+curl http://127.0.0.1:8000/health             # API : model_loaded=true, environment=production
+curl http://localhost:3000/api/backend/health # même réponse, via le relais du frontend
+docker compose logs --tail 50 backend
+docker compose stop                           # arrêt sans suppression (les données restent)
+```
+
+Pour une pile de test isolée à côté d'une installation existante, utiliser un autre nom de projet et
+d'autres ports, par exemple `FRONTEND_PORT=3100 BACKEND_PORT=8100 docker compose -p smartmunicipality-test up -d`.
 
 ---
 
@@ -217,17 +243,33 @@ si le fichier ONNX est absent.
 
 ## Intégration continue
 
-Le workflow [`.github/workflows/ci-tests.yml`](.github/workflows/ci-tests.yml) exécute :
+Le workflow [`.github/workflows/ci-tests.yml`](.github/workflows/ci-tests.yml) s'exécute sur chaque
+push vers `main`, chaque pull request et à la demande (`workflow_dispatch`). Jeton en lecture seule,
+aucune publication d'image et aucun déploiement.
 
 | Job | Contrôles |
 |---|---|
-| `ml` | Black, Flake8, Pytest du pipeline (données synthétiques, CPU) |
-| `backend` | Black, Flake8, Pytest de l'API |
-| `frontend` | ESLint, TypeScript, Vitest, build Next.js |
-| `compose` | Validation de `docker-compose.yml` |
+| `ml` | Black, Flake8, Pytest du pipeline (données synthétiques, CPU ; ni entraînement ni évaluation finale) |
+| `backend` | Black, Flake8 (y compris `.github/scripts`), Pytest de l'API (bases temporaires) |
+| `frontend` | `npm ci`, version de Next.js installée = déclarée, ESLint, TypeScript, Vitest, build Next.js |
+| `docker` | Vérification des Dockerfiles, build des deux images, Next.js de l'image = déclaré, utilisateur non root et healthcheck, test de fumée sur un réseau Docker éphémère (relais `/api/backend`, 401 sans jeton, 413 au-delà de la limite) |
+| `compose` | `docker compose config`, invariants de l'architecture (`.github/scripts/check_compose.py`), refus d'une configuration sans Supabase |
+| `report` | Tableau récapitulatif ; échec si un job obligatoire échoue **ou est ignoré** ; tests ignorés signalés |
 
-Le modèle ONNX n'étant pas dans Git, les tests qui en dépendent sont ignorés en CI et les images
-Docker ne sont pas construites par la CI.
+Chaque job de tests publie un résumé (réussis, échoués, ignorés et leur raison) dans l'onglet
+*Summary* de l'exécution.
+
+**Limites liées aux artefacts DVC** : le modèle ONNX et les données sont versionnés par DVC sur des
+remotes privés, inaccessibles depuis GitHub Actions. En conséquence :
+
+- les tests qui exigent le vrai modèle ou les données sont **ignorés** en CI (raison affichée :
+  « modèle ONNX absent (dvc pull) ») et ne sont validés qu'en local ;
+- le job `docker` construit l'image backend avec un fichier ONNX **factice**, que l'API refuse par
+  contrôle d'empreinte : il valide le build, la configuration et le relais, **pas l'inférence**.
+
+Pour valider l'inférence en CI, il faudrait un remote DVC distant (S3, Azure, Google Drive, SSH…)
+dont les identifiants sont fournis par des *secrets* GitHub (jamais dans le YAML), puis
+`dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc` avant les tests.
 
 ---
 

@@ -11,5 +11,7 @@ tests
 coverage
 tsconfig.tsbuildinfo
 npm-debug.log*
+# Sauvegardes locales des manifestes (mise à jour de Next.js) : inutiles au build.
+*.before-next-upgrade
 Dockerfile
 .dockerignore

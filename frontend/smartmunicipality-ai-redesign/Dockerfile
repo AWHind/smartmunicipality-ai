@@ -5,12 +5,16 @@
 #
 # Construit par docker-compose.yml (racine du dépôt). Construction seule, depuis CE dossier :
 #   docker build -t smartmunicipality-frontend:compose \
-#     --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 \
 #     --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co \
 #     --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<clé publishable> .
 #
+# Appels à l'API : le navigateur appelle /api/backend/... (même origine que le frontend) et le
+# serveur Next.js relaie vers BACKEND_INTERNAL_URL (http://backend:8000 : nom du service Docker,
+# joignable uniquement sur le réseau interne). Pour un appel direct depuis le navigateur, passer
+# plutôt NEXT_PUBLIC_API_BASE_URL=http://<hôte>:<port> et BACKEND_INTERNAL_URL vide.
+#
 # Les variables NEXT_PUBLIC_* sont INCORPORÉES au build (code navigateur) : ce sont des valeurs
-# PUBLIQUES (URL de l'API vue par le navigateur, URL Supabase, clé publishable/anon). D'où la
+# PUBLIQUES (chemin de l'API, URL Supabase, clé publishable/anon). D'où la
 # directive check=skip ci-dessus. Ne jamais passer de clé service-role / secrète : elle serait
 # lisible par tout visiteur. Aucun fichier .env n'entre dans l'image (.dockerignore).
 # La compilation télécharge les polices Google (next/font) : accès réseau requis au build.
@@ -28,7 +32,8 @@ RUN npm ci --no-audit --no-fund
 # ----------------------------------------------------------------------------- build
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_API_BASE_URL=/api/backend
+ARG BACKEND_INTERNAL_URL=http://backend:8000
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 ARG NEXT_PUBLIC_MAX_UPLOAD_MB=15
@@ -36,6 +41,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_ENV=production \
     NEXT_OUTPUT=standalone \
     NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL} \
+    BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL} \
     NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY} \
     NEXT_PUBLIC_MAX_UPLOAD_MB=${NEXT_PUBLIC_MAX_UPLOAD_MB}

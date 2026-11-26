@@ -1,19 +1,33 @@
 name: CI
 
+# Contrôle de qualité uniquement : aucune image n'est publiée et aucun déploiement n'est effectué.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# Jeton GitHub en lecture seule pour tous les jobs (aucune écriture sur le dépôt).
+permissions:
+  contents: read
+
+# Une nouvelle exécution sur la même branche annule la précédente, devenue inutile.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   detect:
     # Les jobs backend / frontend ne tournent que lorsque ces parties sont présentes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       backend: ${{ steps.f.outputs.backend }}
       frontend: ${{ steps.f.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: f
         run: |
           echo "backend=$([ -f backend/requirements.txt ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -23,12 +37,23 @@ jobs:
         run: |
           echo "::warning title=Frontend non testé::frontend/smartmunicipality-ai-redesign est un dépôt Git séparé, absent de ce dépôt. Définir la variable de dépôt FRONTEND_REPOSITORY (owner/nom) pour le tester ici."
 
-
   ml:
-    # Tests CPU du pipeline ML (données synthétiques, aucun accès à data/ ni au GPU)
+    # Tests CPU du pipeline ML sur données SYNTHÉTIQUES (tests/conftest.py) : aucun accès à data/,
+    # aucun entraînement, aucune évaluation finale, aucun accès au split Test.
+    name: ML (pipeline, données synthétiques)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tests: ${{ steps.summary.outputs.tests }}
+      passed: ${{ steps.summary.outputs.passed }}
+      failed: ${{ steps.summary.outputs.failed }}
+      errors: ${{ steps.summary.outputs.errors }}
+      skipped: ${{ steps.summary.outputs.skipped }}
+      reports_missing: ${{ steps.summary.outputs.reports_missing }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -43,26 +68,56 @@ jobs:
       - name: Flake8
         run: flake8 src tests
       - name: Pytest
-        run: pytest -q
+        run: |
+          mkdir -p ci-reports
+          pytest -q -rs --junitxml=ci-reports/ml-junit.xml
+      - name: Résumé des tests
+        id: summary
+        if: always()
+        run: python .github/scripts/junit_summary.py "ML — pipeline (données synthétiques)" ci-reports/ml-junit.xml
 
   compose:
-    # Validation statique de docker-compose.yml (syntaxe, variables, ports) avec des valeurs
-    # factices. Aucune image construite : le modèle ONNX est versionné par DVC, absent de Git.
+    # Validation de docker-compose.yml avec des valeurs factices : syntaxe, variables obligatoires,
+    # puis invariants (services, réseau, ports, relais, sécurité). Aucun service n'est démarré.
+    name: Compose (configuration)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://ci-placeholder.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: docker compose config
-        env:
-          SUPABASE_URL: https://ci-placeholder.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: ci-placeholder
         run: docker compose -f docker-compose.yml config --quiet
+      - name: Invariants de l'architecture
+        run: docker compose -f docker-compose.yml config --format json | python3 .github/scripts/check_compose.py
+      - name: Variables obligatoires
+        # Sans valeurs Supabase, la configuration doit être refusée (aucune valeur par défaut silencieuse).
+        run: |
+          if env -u SUPABASE_URL -u SUPABASE_PUBLISHABLE_KEY docker compose -f docker-compose.yml config --quiet 2>/dev/null; then
+            echo "::error::docker-compose.yml accepte une configuration sans Supabase"; exit 1
+          fi
+          echo "Configuration refusée sans SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY : OK"
 
   backend:
+    name: Backend (API)
     needs: detect
     if: needs.detect.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tests: ${{ steps.summary.outputs.tests }}
+      passed: ${{ steps.summary.outputs.passed }}
+      failed: ${{ steps.summary.outputs.failed }}
+      errors: ${{ steps.summary.outputs.errors }}
+      skipped: ${{ steps.summary.outputs.skipped }}
+      reports_missing: ${{ steps.summary.outputs.reports_missing }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -71,29 +126,46 @@ jobs:
       - name: Installer les dépendances
         run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
       - name: Black
-        run: black --check backend src
+        run: black --check backend src .github/scripts
       - name: Flake8
-        run: flake8 backend src
+        run: flake8 backend src .github/scripts
       - name: Pytest
-        # Depuis la racine (pytest.ini : pythonpath = .), comme en local. Les tests sur le modèle
-        # réel sont ignorés (skip « modèle ONNX absent (dvc pull) ») : l'ONNX est versionné par DVC.
-        run: pytest backend/tests -q -rs
+        # Depuis la racine (pytest.ini : pythonpath = .), comme en local. Bases SQLite et stockage
+        # temporaires, jetons signés pour l'occasion : aucune base réelle ni Supabase. Les tests sur
+        # le modèle réel sont ignorés (« modèle ONNX absent (dvc pull) ») : l'ONNX est un artefact DVC.
+        run: |
+          mkdir -p ci-reports
+          pytest backend/tests -q -rs --junitxml=ci-reports/backend-junit.xml
+      - name: Résumé des tests
+        id: summary
+        if: always()
+        run: python .github/scripts/junit_summary.py "Backend — API" ci-reports/backend-junit.xml
 
   frontend:
-    # Application Next.js : frontend/smartmunicipality-ai-redesign/. C'est un dépôt Git SÉPARÉ
-    # (non suivi par ce dépôt) : s'il est absent du checkout, il est récupéré depuis la variable
-    # de dépôt FRONTEND_REPOSITORY (owner/nom ; FRONTEND_REF optionnel, branche par défaut sinon ;
-    # secret FRONTEND_REPO_TOKEN en lecture seule si ce dépôt est privé). Sans elle : job ignoré.
+    # Application Next.js : frontend/smartmunicipality-ai-redesign/ (dans ce dépôt). Si elle est
+    # absente du checkout, elle est récupérée depuis la variable de dépôt FRONTEND_REPOSITORY
+    # (owner/nom ; FRONTEND_REF optionnel ; secret FRONTEND_REPO_TOKEN en lecture seule si privé).
+    name: Frontend (Next.js)
     needs: detect
     if: needs.detect.outputs.frontend == 'true' || vars.FRONTEND_REPOSITORY != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend/smartmunicipality-ai-redesign
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+    outputs:
+      tests: ${{ steps.summary.outputs.tests }}
+      passed: ${{ steps.summary.outputs.passed }}
+      failed: ${{ steps.summary.outputs.failed }}
+      errors: ${{ steps.summary.outputs.errors }}
+      skipped: ${{ steps.summary.outputs.skipped }}
+      reports_missing: ${{ steps.summary.outputs.reports_missing }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Récupérer le dépôt frontend séparé
         if: needs.detect.outputs.frontend != 'true'
         uses: actions/checkout@v4
@@ -109,14 +181,27 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/smartmunicipality-ai-redesign/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: Version de Next.js installée = version déclarée
+        run: |
+          node -e "
+            const want = require('./package.json').dependencies.next;
+            const got = require('next/package.json').version;
+            console.log('Next.js déclaré :', want, '— installé :', got);
+            if (want !== got) { console.error('::error::Next.js installé (' + got + ') ≠ déclaré (' + want + ')'); process.exit(1); }"
       - name: ESLint
         run: npm run lint
       - name: TypeScript
         run: npm run typecheck
       - name: Vitest
         # Tests isolés (fetch et Supabase simulés). La suite d'intégration sur API réelle reste
-        # ignorée : INTEGRATION_API_URL n'est jamais défini en CI.
-        run: npm test
+        # ignorée : INTEGRATION_API_URL n'est jamais défini en CI. (= npm test, avec rapport JUnit)
+        run: |
+          mkdir -p ci-reports
+          npx vitest run --reporter=default --reporter=junit --outputFile.junit=ci-reports/frontend-junit.xml
+      - name: Résumé des tests
+        id: summary
+        if: always()
+        run: python3 ../../.github/scripts/junit_summary.py "Frontend — Vitest" ci-reports/frontend-junit.xml
       - name: Build Next.js
         # Valeurs publiques FACTICES : le build n'appelle ni l'API ni Supabase (aucun secret).
         env:
@@ -124,3 +209,112 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
         run: npm run build
+
+  docker:
+    # Vérification et build des deux images dans le runner, puis test de fumée sur un réseau Docker
+    # éphémère reproduisant la composition (frontend -> backend:8000). Rien n'est publié.
+    # Le modèle ONNX (artefact DVC privé) est remplacé par un fichier FACTICE : l'API doit le refuser
+    # par contrôle d'empreinte et démarrer en mode dégradé. L'inférence n'est donc PAS validée ici.
+    name: Docker (images et test de fumée)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      model: ${{ steps.smoke.outputs.model }}
+      next: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Modèle ONNX factice (artefact DVC indisponible dans le runner)
+        run: |
+          f=models/onnx/R1_unet_resnet34_shapefix.onnx
+          if [ -e "$f" ]; then echo "::error::$f existe déjà : refus de le remplacer"; exit 1; fi
+          printf 'CI-PLACEHOLDER-NOT-A-MODEL\n' > "$f"
+          echo "::notice title=Modèle factice::$f est un fichier factice (refusé par l'API) : l'inférence n'est pas validée par ce job."
+      - name: Vérifier les Dockerfiles (règles BuildKit)
+        run: |
+          docker build --check -f backend/Dockerfile .
+          docker build --check frontend/smartmunicipality-ai-redesign
+      - name: Construire l'image backend
+        run: docker build -f backend/Dockerfile -t smartmunicipality-backend:ci .
+      - name: Construire l'image frontend
+        # Mêmes arguments que docker-compose.yml, avec des valeurs Supabase publiques FACTICES.
+        run: |
+          docker build -t smartmunicipality-frontend:ci \
+            --build-arg NEXT_PUBLIC_API_BASE_URL=/api/backend \
+            --build-arg BACKEND_INTERNAL_URL=http://backend:8000 \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL=https://ci-placeholder.supabase.co \
+            --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder \
+            frontend/smartmunicipality-ai-redesign
+      - name: Next.js dans l'image = version déclarée
+        id: next
+        run: |
+          want=$(node -p "require('./frontend/smartmunicipality-ai-redesign/package.json').dependencies.next")
+          got=$(docker run --rm --entrypoint node smartmunicipality-frontend:ci -p "require('next/package.json').version")
+          echo "version=$got" >> "$GITHUB_OUTPUT"
+          echo "Next.js déclaré : $want — dans l'image : $got"
+          [ "$want" = "$got" ] || { echo "::error::Next.js dans l'image ($got) ≠ déclaré ($want)"; exit 1; }
+      - name: Images (taille, utilisateur, healthcheck)
+        run: |
+          for i in smartmunicipality-backend:ci smartmunicipality-frontend:ci; do
+            user=$(docker image inspect -f '{{.Config.User}}' "$i")
+            hc=$(docker image inspect -f '{{if .Config.Healthcheck}}oui{{else}}non{{end}}' "$i")
+            size=$(docker image inspect -f '{{.Size}}' "$i")
+            echo "$i : utilisateur=$user healthcheck=$hc taille=$((size / 1000000)) Mo" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ -n "$user" ] && [ "$user" != "root" ] && [ "$user" != "0" ] || { echo "::error::$i s'exécute en root"; exit 1; }
+            [ "$hc" = "oui" ] || { echo "::error::$i sans healthcheck"; exit 1; }
+          done
+      - name: Démarrer les conteneurs de test (réseau éphémère du runner)
+        run: |
+          docker network create smartmunicipality-ci
+          docker run -d --name backend --network smartmunicipality-ci -p 127.0.0.1:8000:8000 \
+            --read-only --tmpfs /tmp --tmpfs /data:uid=10001,gid=10001 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e APP_ENV=production -e AUTH_MODE=supabase -e SUPABASE_URL=https://ci-placeholder.supabase.co \
+            -e PUBLIC_PREDICT=false -e CORS_ORIGINS=http://localhost:3000 \
+            -e DATABASE_URL=sqlite:////data/smartmunicipality.db -e STORAGE_DIR=/data/storage \
+            smartmunicipality-backend:ci
+          docker run -d --name frontend --network smartmunicipality-ci -p 127.0.0.1:3000:3000 \
+            --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=1000,gid=1000 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e AUTH_MODE=supabase smartmunicipality-frontend:ci
+      - name: Test de fumée (aucune écriture en base)
+        id: smoke
+        run: |
+          echo "model=factice (inférence non validée)" >> "$GITHUB_OUTPUT"
+          set +e
+          python3 .github/scripts/docker_smoke.py --backend http://127.0.0.1:8000 \
+            --frontend http://127.0.0.1:3000 --expect-model placeholder > smoke.txt 2>&1
+          status=$?
+          set -e
+          cat smoke.txt
+          { echo '### Test de fumée Docker'; echo '```'; cat smoke.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Journaux des conteneurs (en cas d'échec)
+        if: failure()
+        run: |
+          for c in backend frontend; do
+            echo "== $c"; docker logs "$c" 2>&1 | grep -viE "authorization|bearer|token|secret|key" | tail -40 || true
+          done
+      - name: Nettoyage du runner
+        if: always()
+        run: |
+          docker rm -f backend frontend >/dev/null 2>&1 || true
+          docker network rm smartmunicipality-ci >/dev/null 2>&1 || true
+
+  report:
+    # Synthèse : échoue si un job obligatoire a échoué OU a été ignoré.
+    name: Rapport du pipeline
+    if: always()
+    needs: [detect, ml, compose, backend, frontend, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Rapport
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 .github/scripts/ci_report.py

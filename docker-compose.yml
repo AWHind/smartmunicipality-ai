@@ -2,13 +2,24 @@
 #
 # Prérequis : `dvc pull` (le modèle models/onnx/R1_unet_resnet34_shapefix.onnx est versionné par
 # DVC) puis `cp .env.example .env` et compléter .env (valeurs Supabase PUBLIQUES uniquement).
-# Lancement :  docker compose up --build      Arrêt :  docker compose down
-# Interface : http://localhost:${FRONTEND_PORT:-3000}   API / Swagger : http://localhost:${BACKEND_PORT:-8000}/docs
+# Lancement :  docker compose up --build -d
+# Interface : http://localhost:${FRONTEND_PORT:-3000}
+# API / Swagger (poste local uniquement) : http://127.0.0.1:${BACKEND_PORT:-8000}/docs
 #
-# Configuration volontairement « production » (APP_ENV=production) : l'API refuse de démarrer si
+# Communication : navigateur -> frontend (/api/backend/...) -> backend:8000 sur le réseau Docker
+# interne du projet. Le navigateur n'appelle jamais l'API directement : aucune URL
+# d'hôte n'est incorporée au frontend et le CORS n'intervient pas pour l'application.
+#
+# Configuration « production » (APP_ENV=production) : l'API refuse de démarrer si
 # l'authentification Supabase n'est pas configurée, /predict exige un jeton, CORS sans « * ».
-# Données : volume nommé `sm_data` (base SQLite NEUVE + images/masques), jamais la base locale
-# C:\sm-data. `docker compose down` le conserve ; `docker compose down -v` l'efface.
+#
+# Données (base SQLite + images/masques) montées sur /data :
+#   - par défaut : volume nommé `sm_data`, base NEUVE propre à Docker ;
+#   - SM_DATA_DIR=<dossier> : dossier existant de l'hôte (contenant smartmunicipality.db et
+#     storage/). Ne jamais l'utiliser pendant qu'une autre API locale écrit dans la même base
+#     (SQLite sur un montage Windows ne garantit pas le verrouillage entre les deux).
+#   L'API ne migre jamais une base au démarrage (schéma v2/v3 utilisé en lecture/écriture compatible).
+#   Attention : `docker compose down -v` supprime le volume `sm_data`.
 # Aucun MLflow, DVC ni jeu de données dans les images : seul le modèle servi est copié.
 
 name: smartmunicipality
@@ -24,14 +35,18 @@ services:
       AUTH_MODE: supabase
       SUPABASE_URL: ${SUPABASE_URL:?définir SUPABASE_URL dans .env (voir .env.example)}
       PUBLIC_PREDICT: "false"
+      # Origine du frontend : utile pour un accès direct à l'API (Swagger, outils) ; les appels de
+      # l'application passent par le relais du frontend (même origine).
       CORS_ORIGINS: ${PUBLIC_FRONTEND_ORIGIN:-http://localhost:3000}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
       DATABASE_URL: sqlite:////data/smartmunicipality.db
       STORAGE_DIR: /data/storage
     volumes:
-      - sm_data:/data
+      - ${SM_DATA_DIR:-sm_data}:/data
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      # Publié sur la boucle locale seulement (Swagger) ; le frontend utilise le réseau interne.
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    networks: [smartmunicipality]
     read_only: true
     tmpfs:
       - /tmp
@@ -44,8 +59,9 @@ services:
     build:
       context: frontend/smartmunicipality-ai-redesign
       args:
-        # URL de l'API vue par le NAVIGATEUR (pas le nom de service Docker), incorporée au build.
-        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        # Chemin relatif vu par le navigateur, relayé côté serveur vers l'API interne.
+        NEXT_PUBLIC_API_BASE_URL: /api/backend
+        BACKEND_INTERNAL_URL: http://backend:8000
         NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?définir SUPABASE_URL dans .env (voir .env.example)}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?définir SUPABASE_PUBLISHABLE_KEY dans .env (clé publishable, jamais service-role)}
         NEXT_PUBLIC_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
@@ -54,6 +70,7 @@ services:
       AUTH_MODE: supabase
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
+    networks: [smartmunicipality]
     depends_on:
       backend:
         condition: service_healthy
@@ -64,6 +81,11 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+
+networks:
+  # Réseau propre au projet (nommé <projet>_smartmunicipality par Compose) : deux piles lancées
+  # sous des noms de projet différents ne partagent jamais le nom de service `backend`.
+  smartmunicipality:
 
 volumes:
   sm_data:
