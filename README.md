@@ -132,15 +132,51 @@ utilise le modèle **FP32**. Détails : [`reports/quantization_r1/`](reports/qua
 Les données (`data/`), les checkpoints PyTorch et les modèles ONNX sont versionnés par **DVC** ; Git
 ne contient que leurs références (`data.dvc`, `models/**/*.dvc`).
 
-```bash
-pip install dvc
-dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc   # modèle servi par l'API
+Deux remotes sont déclarés dans `.dvc/config` : `storage` (données) et `models` (checkpoints et ONNX).
+Ce sont des dossiers Google Drive **privés** : il faut d'abord en demander l'accès en lecture. Les
+chemins de `.dvc/config` sont ceux de Google Colab ; sur une autre machine, chacun indique les siens
+dans `.dvc/config.local`, ignoré par Git.
+
+**1. Installer l'environnement** (Windows, Python 3.13)
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.lock.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-> Les remotes DVC du projet sont des stockages privés. Les modèles référencent le remote `models`,
-> à déclarer localement avant `dvc pull` (`dvc remote add --local models <emplacement>`), ce qui
-> suppose d'avoir accès au stockage. Sans le modèle, l'API démarre en mode dégradé (`/health` :
-> `model_loaded: false`, `/predict` : 503).
+L'index supplémentaire est nécessaire : `torch==2.15.0+cpu` n'est pas publié sur PyPI. Le fichier
+`requirements.lock.txt` est propre à Windows (il contient `pywin32`).
+
+**2. Indiquer l'emplacement des remotes sur cette machine** (une seule fois)
+
+```powershell
+dvc remote modify --local storage url "<chemin>/smartmunicipality-dvc"
+dvc remote modify --local models url "<chemin>/dvc-models"
+dvc remote list
+```
+
+**3. Récupérer les modèles, puis les données**
+
+```powershell
+# Modèle servi par l'API (98 Mo) : suffisant pour lancer l'application
+dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc
+
+# Autres modèles : 4 checkpoints PyTorch (401 Mo) et ONNX INT8 (25 Mo)
+dvc pull models/checkpoints.dvc models/onnx/R1_unet_resnet34_int8.onnx.dvc
+
+# Données (3,9 Go, plus autant dans le cache DVC)
+dvc pull data.dvc
+
+# Contrôle : « Data and pipelines are up to date. » si tout a été récupéré
+dvc status
+```
+
+> ⚠️ Ne pas mélanger données et modèles dans un même `dvc pull` : avec DVC 3.67.1, une telle commande
+> a récupéré une partie des fichiers seulement, sans signaler d'erreur. Toujours finir par `dvc status`.
+
+Les modèles sont **déjà entraînés** : aucun entraînement n'est nécessaire pour utiliser le projet. Sans
+le modèle ONNX, l'API démarre en mode dégradé (`/health` : `model_loaded: false`, `/predict` : 503).
 
 **Jeu de données** : Pothole Mix v2 (A. Ranieri, E. Moscoso Thompson, S. Biasotti — CNR),
 DOI [10.17632/kfth5g2xk3.2](https://data.mendeley.com/datasets/kfth5g2xk3/2). Licence non

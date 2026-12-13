@@ -4,3 +4,5 @@
     remote = storage
 ['remote "storage"']
     url = /content/drive/MyDrive/smartmunicipality-dvc
+['remote "models"']
+    url = /content/drive/MyDrive/smartmunicipality-g/dvc-models

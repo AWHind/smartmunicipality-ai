@@ -4,12 +4,18 @@ Les fichiers lourds de ce dossier sont versionnés par **DVC**, pas par Git : Gi
 fichiers `.dvc` (empreinte et taille) et les métadonnées JSON. Pour les récupérer :
 
 ```bash
+# Une seule fois par machine : emplacement du remote `models`
+dvc remote modify --local models url "<chemin>/dvc-models"
+
 dvc pull models/checkpoints.dvc                               # les 4 best.pt (R1 à R4)
 dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc       # modèle servi par l'API
+dvc pull models/onnx/R1_unet_resnet34_int8.onnx.dvc           # variante INT8
+dvc status -R models                                          # contrôle
 ```
 
-> ⚠️ Le remote DVC `models` est un disque local privé : `dvc pull` ne fonctionne que sur un poste
-> qui y a accès (voir [`docs/05_dvc_et_mlflow.md`](../docs/05_dvc_et_mlflow.md)).
+> ⚠️ Le remote DVC `models` est un dossier Google Drive privé : `dvc pull` ne fonctionne que sur un
+> poste qui y a accès. Les données utilisent un autre remote (`storage`) et se récupèrent avec une
+> commande séparée. Procédure complète : [`docs/05_dvc_et_mlflow.md`](../docs/05_dvc_et_mlflow.md).
 
 ## Contenu
 

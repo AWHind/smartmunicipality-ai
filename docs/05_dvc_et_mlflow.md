@@ -45,14 +45,45 @@ Fichiers associés : `.dvc/config` (configuration partagée), `.dvc/.gitignore`,
 |---|---|---|
 | `storage` (par défaut) | `.dvc/config` (suivi par Git) | `/content/drive/MyDrive/smartmunicipality-dvc` — chemin Google Drive vu depuis **Colab** (utilisé par `notebooks/colab_train.ipynb`) |
 | `storage` (surcharge locale) | `.dvc/config.local` (ignoré par Git) | Google Drive monté sur le poste (lecteur H:) |
-| `models` | `.dvc/config.local` (ignoré par Git) | disque local (lecteur G:) |
+| `models` | `.dvc/config` (suivi par Git) | `/content/drive/MyDrive/smartmunicipality-g/dvc-models` — même convention Colab |
+| `models` (surcharge locale) | `.dvc/config.local` (ignoré par Git) | Google Drive monté sur le poste (lecteur G:) |
 
-### Commandes utiles
+Git contient donc le **nom** des remotes ; chaque machine indique **son propre chemin** dans
+`.dvc/config.local`, qui est prioritaire sur `.dvc/config`.
+
+### Configurer une nouvelle machine
+
+Prérequis : avoir accès en lecture aux deux dossiers Google Drive, et les voir comme des dossiers
+locaux (Google Drive pour ordinateur, par exemple). L'installation de l'environnement est décrite dans
+le [`README.md`](../README.md#données-et-modèles-dvc).
 
 ```bash
-dvc status                                                  # état du cache par rapport aux .dvc
-dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc     # récupérer le modèle servi
+dvc remote modify --local storage url "<chemin>/smartmunicipality-dvc"
+dvc remote modify --local models url "<chemin>/dvc-models"
+dvc remote list                                             # vérifier les deux chemins
 ```
+
+Chaque chemin doit désigner le dossier qui contient le sous-dossier `files/`.
+
+### Récupérer les fichiers
+
+```bash
+# Modèles
+dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc     # modèle servi par l'API
+dvc pull models/onnx/R1_unet_resnet34_int8.onnx.dvc         # variante INT8
+dvc pull models/checkpoints.dvc                             # 4 best.pt (R1 à R4)
+
+# Données
+dvc pull data.dvc                                           # 3,9 Go, plus autant dans le cache
+
+# Contrôle
+dvc status                                                  # tout
+dvc status models/checkpoints.dvc                           # un seul élément
+```
+
+> ⚠️ **Ne pas mélanger données et modèles dans un même `dvc pull`.** Constaté avec DVC 3.67.1 : une
+> commande réunissant les modèles (remote `models`) et un fichier de `data/` (remote `storage`) n'a
+> récupéré qu'une partie des modèles, avec un code de sortie 0. `dvc status` révèle ce cas.
 
 ### Limites
 
