@@ -20,6 +20,7 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 - [Pipeline DVC](#pipeline-dvc)
 - [Démarrage local](#démarrage-local)
 - [Docker Compose](#docker-compose)
+- [Image Docker d'entraînement (CPU)](#image-docker-dentraînement-cpu)
 - [Tests et qualité](#tests-et-qualité)
 - [Intégration continue](#intégration-continue)
 - [Sécurité et confidentialité](#sécurité-et-confidentialité)
@@ -92,6 +93,8 @@ modèle ONNX exporté, sans PyTorch.
 ├── frontend/
 │   └── smartmunicipality-ai-redesign/   Application Next.js, tests Vitest, Dockerfile
 ├── docker-compose.yml      Lancement de l'API et du frontend
+├── docker-compose.train.yml   Environnement d'entraînement, séparé de l'application
+├── docker/train/           Dockerfile d'entraînement et dépendances Linux verrouillées
 ├── .github/workflows/      Intégration continue
 ├── data.dvc                Référence DVC du jeu de données (non versionné dans Git)
 └── .env.example            Variables de Docker Compose (valeurs publiques uniquement)
@@ -315,6 +318,38 @@ d'autres ports, par exemple `FRONTEND_PORT=3100 BACKEND_PORT=8100 docker compose
 
 ---
 
+## Image Docker d'entraînement (CPU)
+
+`docker/train/Dockerfile` fournit l'environnement d'entraînement sous Linux x86_64 : Python 3.13,
+PyTorch 2.15.0 (CPU) et les versions de `requirements.lock.txt` adaptées à Linux
+(`docker/train/requirements.linux.lock.txt`). Les modèles étant déjà entraînés, cette image n'est pas
+nécessaire pour utiliser l'application.
+
+```bash
+# Construction, depuis la racine du dépôt : environ 740 Mo compressés, 3,3 Go sur le disque
+docker build -f docker/train/Dockerfile --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) -t smartmunicipality-train:cpu .
+
+# Contrôles, sans entraînement
+docker run --rm --network none smartmunicipality-train:cpu             # affiche les versions installées
+docker run --rm --network none smartmunicipality-train:cpu pip check   # dépendances cohérentes
+docker run --rm --network none smartmunicipality-train:cpu python -m src.pipeline.train_stage   # refusé
+```
+
+- **Aucun entraînement par défaut** : la commande par défaut affiche seulement les versions, et le stage
+  `train` refuse de démarrer sans `ALLOW_TRAINING=1`. ⚠️ Un appel direct à `python -m src.models.train`
+  n'est pas soumis à cette protection.
+- **Contenu** : le code (`src/`), les configurations et les fichiers DVC. Ni données, ni modèles, ni
+  `.env`, ni historique Git. L'utilisateur du conteneur n'est pas root.
+- **`docker-compose.train.yml`** monte `data/`, `artifacts/processed/` et `.git` en lecture seule
+  (`dvc pull` requis) et écrit les sorties dans des volumes Docker séparés : les modèles et la base
+  MLflow du projet ne sont jamais modifiés.
+
+**Limites** : image construite et contrôlée en variante CPU seulement. Ni un entraînement dans le
+conteneur, ni le service Compose, ni la variante GPU (`--build-arg TORCH_VARIANT=cu132`) n'ont été
+testés.
+
+---
+
 ## Tests et qualité
 
 ```bash
@@ -322,7 +357,7 @@ d'autres ports, par exemple `FRONTEND_PORT=3100 BACKEND_PORT=8100 docker compose
 python -m black --check src tests backend
 python -m flake8 src tests backend
 python -m pytest backend/tests -q
-python -m pytest tests/test_dvc_pipeline.py -q    # pipeline DVC : données synthétiques, sans entraînement
+python -m pytest -q -rs                           # pipeline ML (tests/) : données synthétiques, sans entraînement
 
 # Frontend
 cd frontend/smartmunicipality-ai-redesign
@@ -332,6 +367,25 @@ npm run lint && npm run typecheck && npm test && npm run build
 Les tests utilisent des bases temporaires, des jetons signés pour l'occasion et des réponses
 simulées : ils n'appellent ni Supabase ni une base réelle. Les tests sur le modèle réel sont ignorés
 si le fichier ONNX est absent.
+
+**Aucun entraînement dans les tests du pipeline ML**, ni en CI ni en local par défaut :
+
+- l'orchestration de `train.py` et `run_all.py` (dossiers de run, checkpoints, reprise, MLflow, copies)
+  est exécutée avec un modèle à poids aléatoires **figés**, une perte constante et un optimiseur qui ne
+  modifie aucun poids ; les tests des pertes et des architectures calculent seulement un gradient ;
+- un garde-fou (`tests/conftest.py`, vérifié par `tests/test_no_training.py`) fait échouer tout pas
+  d'optimiseur réel et tout lancement d'entraînement dans un sous-processus ;
+- le code de l'évaluation finale est testé sur des données synthétiques et des poids aléatoires,
+  jamais sur le vrai jeu de test.
+
+Deux tests n'ont de sens qu'avec un apprentissage réel (égalité des poids appris après une reprise,
+surapprentissage d'un lot). Ils entraînent un petit modèle synthétique dans un dossier temporaire, sans
+toucher à R1–R4 : ils sont ignorés par défaut, **toujours en CI**, et ne se lancent que volontairement
+en local (PowerShell) :
+
+```powershell
+$env:ALLOW_TRAINING_TESTS = "1"; python -m pytest -q -m real_training; Remove-Item Env:ALLOW_TRAINING_TESTS
+```
 
 ---
 
@@ -343,10 +397,10 @@ aucune publication d'image et aucun déploiement.
 
 | Job | Contrôles |
 |---|---|
-| `ml` | Black, Flake8, Pytest du pipeline (données synthétiques, CPU ; ni entraînement ni évaluation finale) |
+| `ml` | Black, Flake8, Pytest du pipeline sur données synthétiques (CPU), **sans aucun entraînement** : doublures sans apprentissage ; les 2 tests qui entraînent réellement un modèle synthétique sont toujours ignorés en CI |
 | `backend` | Black, Flake8 (y compris `.github/scripts`), Pytest de l'API (bases temporaires) |
 | `frontend` | `npm ci`, version de Next.js installée = déclarée, ESLint, TypeScript, Vitest, build Next.js |
-| `docker` | Vérification des Dockerfiles, build des deux images, Next.js de l'image = déclaré, utilisateur non root et healthcheck, test de fumée sur un réseau Docker éphémère (relais `/api/backend`, 401 sans jeton, 413 au-delà de la limite) |
+| `docker` | Vérification des Dockerfiles, build des images de l'API et du frontend, Next.js de l'image = déclaré, utilisateur non root et healthcheck, test de fumée sur un réseau Docker éphémère (relais `/api/backend`, 401 sans jeton, 413 au-delà de la limite) ; build et contrôle de l'image d'entraînement CPU (versions, `pip check`, refus d'entraîner) |
 | `compose` | `docker compose config`, invariants de l'architecture (`.github/scripts/check_compose.py`), refus d'une configuration sans Supabase |
 | `report` | Tableau récapitulatif ; échec si un job obligatoire échoue **ou est ignoré** ; tests ignorés signalés |
 

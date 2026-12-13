@@ -215,6 +215,7 @@ jobs:
     # éphémère reproduisant la composition (frontend -> backend:8000). Rien n'est publié.
     # Le modèle ONNX (artefact DVC privé) est remplacé par un fichier FACTICE : l'API doit le refuser
     # par contrôle d'empreinte et démarrer en mode dégradé. L'inférence n'est donc PAS validée ici.
+    # L'image d'entraînement (CPU) est ensuite construite et contrôlée, sans aucun entraînement.
     name: Docker (images et test de fumée)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -235,6 +236,7 @@ jobs:
         run: |
           docker build --check -f backend/Dockerfile .
           docker build --check frontend/smartmunicipality-ai-redesign
+          docker build --check -f docker/train/Dockerfile .
       - name: Construire l'image backend
         run: docker build -f backend/Dockerfile -t smartmunicipality-backend:ci .
       - name: Construire l'image frontend
@@ -290,6 +292,26 @@ jobs:
           cat smoke.txt
           { echo '### Test de fumée Docker'; echo '```'; cat smoke.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - name: Construire l'image d'entraînement (CPU)
+        run: |
+          docker compose -f docker-compose.train.yml config --quiet
+          docker build -f docker/train/Dockerfile --build-arg GIT_COMMIT="$GITHUB_SHA" \
+            -t smartmunicipality-train:ci .
+      - name: Contrôler l'image d'entraînement (aucun entraînement)
+        # Versions, dépendances, utilisateur non root, puis refus du stage train sans ALLOW_TRAINING=1.
+        run: |
+          i=smartmunicipality-train:ci
+          docker run --rm --network none "$i"
+          docker run --rm --network none "$i" pip check
+          user=$(docker image inspect -f '{{.Config.User}}' "$i")
+          size=$(docker image inspect -f '{{.Size}}' "$i")
+          echo "$i : utilisateur=$user taille=$((size / 1000000)) Mo" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$user" = "app:app" ] || { echo "::error::$i : utilisateur inattendu ($user)"; exit 1; }
+          if out=$(docker run --rm --network none "$i" python -m src.pipeline.train_stage 2>&1); then
+            echo "::error::le stage train a démarré sans autorisation"; exit 1
+          fi
+          echo "$out"
+          echo "$out" | grep -q "ALLOW_TRAINING=1" || { echo "::error::échec sans message de refus"; exit 1; }
       - name: Journaux des conteneurs (en cas d'échec)
         if: failure()
         run: |

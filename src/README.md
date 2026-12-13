@@ -86,7 +86,8 @@ aucun autre module de `src/`.)
 | `test_leakage.py` | `data/leakage` |
 | `test_metrics.py` | `models/metrics` |
 | `test_models.py` | `models/architecture`, `models/train` |
-| `test_pipeline.py` | chaîne entraînement / évaluation sur un mini-projet synthétique |
+| `test_pipeline.py` | orchestration des runs (**sans apprentissage**), reprise, évaluation, comparaison et export sur un mini-projet synthétique |
+| `test_no_training.py` | garde-fou : aucun test n'entraîne de modèle |
 | `test_run_all.py` | `models/run_all` |
 | `test_final_test.py` | `models/test` sur données **synthétiques** (jamais le vrai Test set) |
 

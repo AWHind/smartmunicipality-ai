@@ -1,4 +1,8 @@
-"""Passe avant, pertes, gradients et mini-boucle pour les deux architectures (CPU)."""
+"""Passe avant, pertes et gradients pour les deux architectures (CPU).
+
+Les tests de gradients font une seule rétropropagation, sans optimiseur : aucun poids n'est
+mis à jour. Seule la mini-boucle (``real_training``) entraîne ; elle est ignorée par défaut.
+"""
 
 import pytest
 import torch
@@ -52,6 +56,19 @@ def test_gradients_reach_encoder_and_head(arch, encoder):
     assert model.segmentation_head[0].weight.grad.abs().sum() > 0
 
 
+@pytest.mark.parametrize("kind", ["ce_dice", "ce", "dice"])
+def test_loss_rewards_correct_predictions(kind):
+    """Sans entraîner : plus les logits désignent la bonne classe, plus la perte est faible."""
+    target = torch.zeros(2, 16, 16, dtype=torch.long)
+    target[:, 4:8, :] = 1
+    target[:, 10:14, 10:14] = 2
+    good = torch.nn.functional.one_hot(target, 3).permute(0, 3, 1, 2).float()
+    crit = SegLoss(kind, torch.tensor([0.3, 1.3, 1.4]) if kind != "dice" else None)
+    losses = [crit(k * good, target).item() for k in (-10, 0, 2, 10)]
+    assert losses == sorted(losses, reverse=True) and losses[-1] < 0.05 * losses[1]
+
+
+@pytest.mark.real_training
 def test_small_loop_overfits_one_batch():
     torch.manual_seed(0)
     model = build_model("unet", "resnet34", 3, pretrained=False).train()

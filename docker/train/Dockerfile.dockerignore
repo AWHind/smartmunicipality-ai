@@ -1,0 +1,15 @@
+# Exclusions propres à docker/train/Dockerfile (BuildKit : <Dockerfile>.dockerignore).
+# Liste blanche : tout est exclu, puis seuls le code et la configuration sont admis.
+# Exclus de fait : data/, artifacts/, models/, runs/, mlflow/, mlruns/, reports/, notebooks/,
+# backend/, frontend/, .venv/, .git/, .dvc/, .env*.
+*
+!src/**
+!configs/**
+!params.yaml
+!dvc.yaml
+!dvc.lock
+!data.dvc
+!docker/train/requirements.linux.lock.txt
+**/__pycache__
+**/*.pyc
+**/.env*

@@ -1,0 +1,63 @@
+# SmartMunicipality-AI : environnement d'entraînement (séparé de l'application, docker-compose.yml).
+#
+# Construction :              docker compose -f docker-compose.train.yml build
+# Contrôle de l'environnement : docker compose -f docker-compose.train.yml run --rm train
+#   (commande par défaut : affiche les versions, n'entraîne rien)
+#
+# Données du projet montées en LECTURE SEULE (prérequis : `dvc pull`). Les sorties vont dans des
+# volumes nommés propres à ce fichier : models/, mlflow/, mlruns/ et runs/ du projet ne sont jamais
+# montés, donc jamais modifiés. Attention : `down -v` supprime ces volumes de sortie.
+#
+# Un entraînement exige une commande explicite et ALLOW_TRAINING=1, volontairement absent d'ici.
+# Variante GPU : TORCH_VARIANT=cu132 à la construction, puis accès au GPU à l'exécution.
+
+name: smartmunicipality-train
+
+services:
+  train:
+    build:
+      context: .
+      dockerfile: docker/train/Dockerfile
+      args:
+        TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: smartmunicipality-train:${TORCH_VARIANT:-cpu}
+    # Les processus du DataLoader échangent les lots par /dev/shm (64 Mo par défaut : insuffisant).
+    shm_size: 2gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # Projet : lecture seule (.git sert uniquement à enregistrer le commit dans MLflow).
+      # create_host_path: false : erreur si le dossier manque, au lieu de créer un dossier vide.
+      - type: bind
+        source: ./.git
+        target: /app/.git
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./artifacts/processed
+        target: /app/artifacts/processed
+        read_only: true
+        bind:
+          create_host_path: false
+      # Sorties : volumes isolés du projet.
+      - train_runs:/app/runs
+      - train_mlflow:/app/mlflow
+      - train_mlruns:/app/mlruns
+      - train_models:/app/models/pipeline
+      # Poids ImageNet de l'encodeur, téléchargés au premier entraînement seulement.
+      - hf_cache:/cache/hf
+
+volumes:
+  train_runs:
+  train_mlflow:
+  train_mlruns:
+  train_models:
+  hf_cache:
