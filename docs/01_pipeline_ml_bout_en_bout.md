@@ -236,4 +236,5 @@ Résumé (détails dans [04](04_pytorch_vers_onnx.md)) :
 | Tests automatisés | `tests/` (pipeline, données synthétiques) et `backend/tests/` ; exécutés par la CI |
 | Pipeline DVC (`dvc repro`) | `evaluate` et `export_onnx` rejouables sur CPU ; `prepare` rejouable après dégel |
 | Entraînement de R1 | **non rejoué** : checkpoint importé ; son commit d'origine (`039eaa4`) n'est plus dans l'historique Git ; un nouvel entraînement demande un GPU et ne garantit pas les mêmes poids |
-| Récupération sur une autre machine | **non validée** pour les sorties du pipeline : `dvc push` et test dans un clone propre à faire (voir [05](05_dvc_et_mlflow.md)) |
+| Récupération des sorties du pipeline | **validée** dans un nouveau clone sur le même PC, cache DVC vide : fichiers identiques aux originaux (voir [05](05_dvc_et_mlflow.md#test-de-récupération-dans-un-clone)) |
+| Récupération sur une autre machine ou avec un autre compte Google Drive | **non validée** |

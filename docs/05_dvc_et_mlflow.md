@@ -116,17 +116,50 @@ dvc status data.dvc                                         # un seul élément
 dvc status -R models                                        # checkpoints et ONNX
 ```
 
-Sorties du pipeline (après `dvc push`, voir l'avertissement) :
+Sorties du pipeline :
 
 ```bash
-dvc pull prepare                                            # artifacts/processed (remote storage)
+dvc pull prepare                                            # artifacts/processed (remote storage), ~40 min
 dvc pull train export_onnx                                  # best.pt et model.onnx (remote models)
 dvc status                                                  # tout, pipeline compris
 ```
 
-> ⚠️ **Pas encore validé** : les sorties du pipeline n'ont pas été envoyées avec `dvc push`. En
-> particulier, `artifacts/processed` n'est pas récupérable ailleurs pour le moment. L'envoi et le test
-> dans un clone propre restent à faire.
+### Envoi vers les remotes
+
+| Commande | Remote | Résultat |
+|---|---|---|
+| `dvc push prepare` | `storage` (H:) | 2 fichiers envoyés : le manifeste et l'index du dossier ; les masques y étaient déjà |
+| `dvc push train export_onnx` | `models` (G:) | rien à transférer : `best.pt` et `model.onnx` y étaient déjà |
+
+### Test de récupération dans un clone
+
+Test réalisé le 13/12/2026 dans un nouveau clone du commit local
+`795e2440f82b2c94d58e626052738b127203b306`, avec un cache DVC vide. Aucun entraînement, preprocessing,
+évaluation ni export ONNX n'a été lancé.
+
+| Commande | Fichiers récupérés | Durée |
+|---|---|---|
+| `dvc pull prepare` | 4 342 (4 340 masques, `manifest.csv`, `class_stats.json`) | environ 40 minutes |
+| `dvc pull train export_onnx` | 2 (`best.pt`, `model.onnx`) | 3 secondes |
+
+Les **4 340 masques**, comparés un par un, sont tous identiques aux originaux. Les quatre empreintes
+de référence sont conformes :
+
+| Fichier | SHA-256 |
+|---|---|
+| `models/pipeline/best.pt` | `55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957` |
+| `models/pipeline/model.onnx` | `125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7` |
+| `artifacts/processed/manifest.csv` | `97001729c61fe37bafc7df9e6fc7fba6d4b048dd49126f29e0cdde98aed36ad2` |
+| `artifacts/processed/class_stats.json` | `88cd64eb404e663802136f311452e2df26d47bd19fec81d74c253a3fce801308` |
+
+> ⚠️ **Ce que ce test ne valide pas** :
+>
+> - une **autre machine** : le clone était sur le même PC ;
+> - un **autre compte Google Drive** : l'accès n'a pas été essayé ;
+> - le **téléchargement depuis Internet** de `best.pt` et `model.onnx` : vu la durée (3 secondes), Google
+>   Drive les avait très probablement déjà en local ;
+> - les **données originales** (3,9 Go), non récupérées dans le clone : `dvc status` les y signale
+>   absentes et `dvc repro` n'y a pas été essayé.
 
 > ⚠️ **Ne pas mélanger données et modèles dans un même `dvc pull`.** Constaté avec DVC 3.67.1 : une
 > commande réunissant les modèles (remote `models`) et un fichier de `data/` (remote `storage`) n'a
@@ -135,10 +168,10 @@ dvc status                                                  # tout, pipeline com
 
 ### Limites
 
-> ⚠️ Les remotes sont **privés et locaux** (Google Drive personnel, disque G:). Ni un clone du dépôt
-> ni la CI GitHub Actions ne peuvent faire `dvc pull` : en CI, les tests qui demandent le vrai modèle
-> sont ignorés et l'image Docker est construite avec un modèle factice (voir `README.md`, section
-> Intégration continue).
+> ⚠️ Les remotes sont **privés** (dossiers Google Drive, lecteurs H: et G: sur ce poste). Sans accès à ces
+> dossiers, ni un clone du dépôt ni la CI GitHub Actions ne peuvent faire `dvc pull` : en CI, les tests
+> qui demandent le vrai modèle sont ignorés et l'image Docker est construite avec un modèle factice
+> (voir `README.md`, section Intégration continue).
 
 > ⚠️ Le pipeline DVC ne couvre pas tout : l'audit, le contrôle de fuite, la comparaison R1 à R4, le
 > test final, la quantification, le benchmark et le Registry restent lancés par les commandes décrites

@@ -12,11 +12,15 @@ dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc       # modèle servi pa
 dvc pull models/onnx/R1_unet_resnet34_int8.onnx.dvc           # variante INT8
 dvc status -R models                                          # contrôle
 
-dvc pull train export_onnx                                    # models/pipeline/ (voir l'avertissement)
+dvc pull train export_onnx                                    # models/pipeline/
 ```
 
-> ⚠️ La récupération de `models/pipeline/` sur une autre machine n'est **pas encore validée** : le
-> `dvc push` du pipeline et le test dans un clone propre restent à faire.
+Les deux fichiers de `models/pipeline/` sont sur le remote `models`. Leur récupération a été testée avec
+succès dans un nouveau clone, avec un cache DVC vide : SHA-256 identiques aux originaux.
+
+> ⚠️ Ce test a été fait sur le même PC, où Google Drive avait très probablement déjà ces fichiers en
+> local. Le téléchargement depuis Internet, une autre machine et un autre compte Google Drive restent à
+> valider. Détails : [`docs/05_dvc_et_mlflow.md`](../docs/05_dvc_et_mlflow.md#test-de-récupération-dans-un-clone).
 
 > ⚠️ Le remote DVC `models` est un dossier Google Drive privé : `dvc pull` ne fonctionne que sur un
 > poste qui y a accès. Les données utilisent un autre remote (`storage`) et se récupèrent avec une

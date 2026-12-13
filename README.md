@@ -223,14 +223,19 @@ identique, octet par octet, au modèle FP32 servi par l'API.
 Sur une autre machine, les sorties du pipeline se récupèrent après les données et les modèles :
 
 ```powershell
-dvc pull prepare               # remote storage
+dvc pull prepare               # remote storage : 4 342 petits fichiers, environ 40 minutes
 dvc pull train export_onnx     # remote models
 dvc status
 ```
 
-> ⚠️ **Pas encore validé** : ces trois dernières commandes supposent que les sorties du pipeline ont
-> été envoyées avec `dvc push`, ce qui n'est pas fait. La récupération complète dans un clone propre
-> reste à tester.
+Les sorties sont sur les remotes (`dvc push` effectué) et leur récupération a été **testée avec succès**
+dans un nouveau clone du commit `795e244`, avec un cache DVC vide : tous les fichiers récupérés sont
+identiques aux originaux.
+
+> ⚠️ **Limites de ce test** : il a été fait sur le même PC. Restent à valider une autre machine, un autre
+> compte Google Drive, le téléchargement de `best.pt` et `model.onnx` depuis Internet (probablement déjà
+> en local ici) et la récupération des données originales (3,9 Go). Détails :
+> [`docs/05_dvc_et_mlflow.md`](docs/05_dvc_et_mlflow.md#test-de-récupération-dans-un-clone).
 
 Détails : [`docs/01_pipeline_ml_bout_en_bout.md`](docs/01_pipeline_ml_bout_en_bout.md) et
 [`docs/05_dvc_et_mlflow.md`](docs/05_dvc_et_mlflow.md).
