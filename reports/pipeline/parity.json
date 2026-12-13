@@ -1,0 +1,36 @@
+{
+  "checkpoint_sha256": "55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957",
+  "onnx_sha256": "125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7",
+  "output_shape": [
+    "batch",
+    3,
+    512,
+    512
+  ],
+  "tolerances": {
+    "max_abs_logit_diff": 0.001,
+    "mean_abs_logit_diff": 0.0001,
+    "max_rel_diff_where_abs_ge_1": 0.001,
+    "normalized_max_error": 0.0001,
+    "cosine_similarity_min": 0.999999,
+    "pixel_agreement_min_per_image": 0.995,
+    "preprocessing_max_abs_diff": 0.0001
+  },
+  "validation": {
+    "max_abs_logit_diff": 9.584426879882812e-05,
+    "mean_abs_logit_diff": 1.1725679485152796e-06,
+    "cosine_similarity_min": 0.9999999999998866,
+    "pixel_agreement_min": 1.0,
+    "n_pixels_different_total": 0
+  },
+  "verdict": {
+    "structure_identical_except_output": true,
+    "nodes_identical": true,
+    "initializers_identical": true,
+    "checker_full_check": true,
+    "declared_shapes_coherent": true,
+    "outputs_bit_identical_to_original": true,
+    "parity_validation_pass": true,
+    "overall": true
+  }
+}

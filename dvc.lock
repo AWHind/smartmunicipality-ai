@@ -1,0 +1,480 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m src.data.prepare --config configs/dataset.yaml --out 
+      artifacts/processed
+    deps:
+    - path: data/testing
+      hash: md5
+      md5: 56a23a901e07502cf3dffbcf651bc184.dir
+      size: 836531872
+      nfiles: 1008
+    - path: data/training
+      hash: md5
+      md5: 84bd6b5d8a9b0931c9fa8281f54935d8.dir
+      size: 2681497939
+      nfiles: 6680
+    - path: data/validation
+      hash: md5
+      md5: 10f08544fc341a2c65d8461eb9642d0e.dir
+      size: 386411395
+      nfiles: 992
+    - path: src/data/prepare.py
+      hash: md5
+      md5: d0e87501d77581c266dadd6941fba339
+      size: 5516
+    - path: src/utils/config.py
+      hash: md5
+      md5: 2bc3ed1464ae275063da09136fae7d27
+      size: 1368
+    params:
+      configs/dataset.yaml:
+        classes:
+        - background
+        - crack
+        - pothole
+        exif:
+          apply_orientation: false
+        layout:
+          images_dir: images
+          masks_dir: masks
+        mask:
+          encoding: rgb
+          tolerance: 40
+          palette:
+            background:
+            - 0
+            - 0
+            - 0
+            crack:
+            - 0
+            - 255
+            - 0
+            pothole:
+            - 255
+            - 0
+            - 0
+        root: data
+        sources:
+        - cnr-road-dataset
+        - crack500
+        - cracks-and-potholes-in-road
+        - edmcrack600
+        - gaps384
+        - pothole600
+        splits:
+          train: data/training
+          val: data/validation
+          test: data/testing
+        viz_colors:
+          background:
+          - 0
+          - 0
+          - 0
+          crack:
+          - 255
+          - 200
+          - 0
+          pothole:
+          - 255
+          - 0
+          - 0
+    outs:
+    - path: artifacts/processed
+      hash: md5
+      md5: 1051e6e424a46ecbdab7393514f1013e.dir
+      size: 25256400
+      nfiles: 4342
+  train:
+    cmd: python -m src.pipeline.train_stage --params params.yaml --out 
+      models/pipeline/best.pt
+    deps:
+    - path: artifacts/processed
+      hash: md5
+      md5: 1051e6e424a46ecbdab7393514f1013e.dir
+      size: 25256400
+      nfiles: 4342
+    - path: data/training
+      hash: md5
+      md5: 84bd6b5d8a9b0931c9fa8281f54935d8.dir
+      size: 2681497939
+      nfiles: 6680
+    - path: data/validation
+      hash: md5
+      md5: 10f08544fc341a2c65d8461eb9642d0e.dir
+      size: 386411395
+      nfiles: 992
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 8a6da42694003d7b49a5df4583e65e43
+      size: 3329
+    - path: src/models/architecture.py
+      hash: md5
+      md5: 9e7be614b71c200650ac9fb678fe1187
+      size: 546
+    - path: src/models/metrics.py
+      hash: md5
+      md5: 684b7a2122a92271d067156fa0416263
+      size: 3549
+    - path: src/models/train.py
+      hash: md5
+      md5: ba5123733773365ecba6b5f4cea0a272
+      size: 20365
+    - path: src/pipeline/__init__.py
+      hash: md5
+      md5: fab60499cc1e0145fb0e9fef1d0f6bb6
+      size: 4007
+    - path: src/pipeline/train_stage.py
+      hash: md5
+      md5: 3377cd40af918c08a7201560242bd5ce
+      size: 1605
+    - path: src/utils/config.py
+      hash: md5
+      md5: 2bc3ed1464ae275063da09136fae7d27
+      size: 1368
+    params:
+      params.yaml:
+        data:
+          dataset_config: configs/dataset.yaml
+          manifest: artifacts/processed/manifest.csv
+          image_size: 512
+          num_workers: 2
+        mlflow:
+          experiment: smartmunicipality-roads
+        model:
+          arch: unet
+          encoder: resnet34
+          pretrained: true
+        run_name: r1_unet_resnet34_wce_dice
+        seed: 42
+        train:
+          epochs: 30
+          batch_size: 8
+          lr: 0.0003
+          weight_decay: 0.0001
+          amp: true
+          augment: true
+          loss: ce_dice
+          class_weights: true
+          patience: 8
+      configs/dataset.yaml:
+        classes:
+        - background
+        - crack
+        - pothole
+        exif:
+          apply_orientation: false
+        layout:
+          images_dir: images
+          masks_dir: masks
+        mask:
+          encoding: rgb
+          tolerance: 40
+          palette:
+            background:
+            - 0
+            - 0
+            - 0
+            crack:
+            - 0
+            - 255
+            - 0
+            pothole:
+            - 255
+            - 0
+            - 0
+        root: data
+        sources:
+        - cnr-road-dataset
+        - crack500
+        - cracks-and-potholes-in-road
+        - edmcrack600
+        - gaps384
+        - pothole600
+        splits:
+          train: data/training
+          val: data/validation
+          test: data/testing
+        viz_colors:
+          background:
+          - 0
+          - 0
+          - 0
+          crack:
+          - 255
+          - 200
+          - 0
+          pothole:
+          - 255
+          - 0
+          - 0
+    outs:
+    - path: models/pipeline/best.pt
+      hash: md5
+      md5: 5359dc5679a242d37d2746ef75c0d8b0
+      size: 97922003
+  evaluate:
+    cmd: python -m src.pipeline.evaluate_stage --params params.yaml --checkpoint
+      models/pipeline/best.pt --out reports/pipeline/metrics.json
+    deps:
+    - path: artifacts/processed
+      hash: md5
+      md5: 1051e6e424a46ecbdab7393514f1013e.dir
+      size: 25256400
+      nfiles: 4342
+    - path: data/validation
+      hash: md5
+      md5: 10f08544fc341a2c65d8461eb9642d0e.dir
+      size: 386411395
+      nfiles: 992
+    - path: models/pipeline/best.pt
+      hash: md5
+      md5: 5359dc5679a242d37d2746ef75c0d8b0
+      size: 97922003
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 8a6da42694003d7b49a5df4583e65e43
+      size: 3329
+    - path: src/models/architecture.py
+      hash: md5
+      md5: 9e7be614b71c200650ac9fb678fe1187
+      size: 546
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: bc55b4d09fa2a922debee52fe157e211
+      size: 16188
+    - path: src/models/metrics.py
+      hash: md5
+      md5: 684b7a2122a92271d067156fa0416263
+      size: 3549
+    - path: src/pipeline/__init__.py
+      hash: md5
+      md5: fab60499cc1e0145fb0e9fef1d0f6bb6
+      size: 4007
+    - path: src/pipeline/evaluate_stage.py
+      hash: md5
+      md5: c5baf2f398fadb6d542dbf87b45393fb
+      size: 2129
+    params:
+      params.yaml:
+        checkpoint:
+          source: 
+            models/checkpoints/r1_unet_resnet34_wce_dice_20261123-032536/best.pt
+          sha256: 
+            55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957
+        data:
+          dataset_config: configs/dataset.yaml
+          manifest: artifacts/processed/manifest.csv
+          image_size: 512
+          num_workers: 2
+        mlflow:
+          experiment: smartmunicipality-roads
+        model:
+          arch: unet
+          encoder: resnet34
+          pretrained: true
+        run_name: r1_unet_resnet34_wce_dice
+        seed: 42
+        train:
+          epochs: 30
+          batch_size: 8
+          lr: 0.0003
+          weight_decay: 0.0001
+          amp: true
+          augment: true
+          loss: ce_dice
+          class_weights: true
+          patience: 8
+      configs/dataset.yaml:
+        classes:
+        - background
+        - crack
+        - pothole
+        exif:
+          apply_orientation: false
+        layout:
+          images_dir: images
+          masks_dir: masks
+        mask:
+          encoding: rgb
+          tolerance: 40
+          palette:
+            background:
+            - 0
+            - 0
+            - 0
+            crack:
+            - 0
+            - 255
+            - 0
+            pothole:
+            - 255
+            - 0
+            - 0
+        root: data
+        sources:
+        - cnr-road-dataset
+        - crack500
+        - cracks-and-potholes-in-road
+        - edmcrack600
+        - gaps384
+        - pothole600
+        splits:
+          train: data/training
+          val: data/validation
+          test: data/testing
+        viz_colors:
+          background:
+          - 0
+          - 0
+          - 0
+          crack:
+          - 255
+          - 200
+          - 0
+          pothole:
+          - 255
+          - 0
+          - 0
+    outs:
+    - path: reports/pipeline/metrics.json
+      hash: md5
+      md5: abf5040da7322491b2bb9df38f4f1a20
+      size: 6098
+  export_onnx:
+    cmd: python -m src.pipeline.export_stage --params params.yaml --checkpoint 
+      models/pipeline/best.pt --out models/pipeline/model.onnx --report 
+      reports/pipeline/parity.json
+    deps:
+    - path: artifacts/processed
+      hash: md5
+      md5: 1051e6e424a46ecbdab7393514f1013e.dir
+      size: 25256400
+      nfiles: 4342
+    - path: data/validation
+      hash: md5
+      md5: 10f08544fc341a2c65d8461eb9642d0e.dir
+      size: 386411395
+      nfiles: 992
+    - path: models/pipeline/best.pt
+      hash: md5
+      md5: 5359dc5679a242d37d2746ef75c0d8b0
+      size: 97922003
+    - path: src/data/dataset.py
+      hash: md5
+      md5: 8a6da42694003d7b49a5df4583e65e43
+      size: 3329
+    - path: src/models/architecture.py
+      hash: md5
+      md5: 9e7be614b71c200650ac9fb678fe1187
+      size: 546
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: bc55b4d09fa2a922debee52fe157e211
+      size: 16188
+    - path: src/models/export_onnx.py
+      hash: md5
+      md5: a58a11179a9b90f8551744c32671370f
+      size: 26724
+    - path: src/models/onnx_fix_output_shape.py
+      hash: md5
+      md5: 9a65cdbc212530adb53e144a188fb0dd
+      size: 12978
+    - path: src/pipeline/__init__.py
+      hash: md5
+      md5: fab60499cc1e0145fb0e9fef1d0f6bb6
+      size: 4007
+    - path: src/pipeline/export_stage.py
+      hash: md5
+      md5: d8252676a930d67c4a8a8152aca66b3b
+      size: 3052
+    params:
+      params.yaml:
+        checkpoint:
+          source: 
+            models/checkpoints/r1_unet_resnet34_wce_dice_20261123-032536/best.pt
+          sha256: 
+            55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957
+        data:
+          dataset_config: configs/dataset.yaml
+          manifest: artifacts/processed/manifest.csv
+          image_size: 512
+          num_workers: 2
+        mlflow:
+          experiment: smartmunicipality-roads
+        model:
+          arch: unet
+          encoder: resnet34
+          pretrained: true
+        run_name: r1_unet_resnet34_wce_dice
+        seed: 42
+        train:
+          epochs: 30
+          batch_size: 8
+          lr: 0.0003
+          weight_decay: 0.0001
+          amp: true
+          augment: true
+          loss: ce_dice
+          class_weights: true
+          patience: 8
+      configs/dataset.yaml:
+        classes:
+        - background
+        - crack
+        - pothole
+        exif:
+          apply_orientation: false
+        layout:
+          images_dir: images
+          masks_dir: masks
+        mask:
+          encoding: rgb
+          tolerance: 40
+          palette:
+            background:
+            - 0
+            - 0
+            - 0
+            crack:
+            - 0
+            - 255
+            - 0
+            pothole:
+            - 255
+            - 0
+            - 0
+        root: data
+        sources:
+        - cnr-road-dataset
+        - crack500
+        - cracks-and-potholes-in-road
+        - edmcrack600
+        - gaps384
+        - pothole600
+        splits:
+          train: data/training
+          val: data/validation
+          test: data/testing
+        viz_colors:
+          background:
+          - 0
+          - 0
+          - 0
+          crack:
+          - 255
+          - 200
+          - 0
+          pothole:
+          - 255
+          - 0
+          - 0
+    outs:
+    - path: models/pipeline/model.onnx
+      hash: md5
+      md5: a8d83b66d85c3fd0012f43483e88751d
+      size: 97745474
+    - path: reports/pipeline/parity.json
+      hash: md5
+      md5: bf93a999eadf1f3699ea232ebb4d3390
+      size: 1077

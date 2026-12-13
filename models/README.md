@@ -11,7 +11,12 @@ dvc pull models/checkpoints.dvc                               # les 4 best.pt (R
 dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc       # modèle servi par l'API
 dvc pull models/onnx/R1_unet_resnet34_int8.onnx.dvc           # variante INT8
 dvc status -R models                                          # contrôle
+
+dvc pull train export_onnx                                    # models/pipeline/ (voir l'avertissement)
 ```
+
+> ⚠️ La récupération de `models/pipeline/` sur une autre machine n'est **pas encore validée** : le
+> `dvc push` du pipeline et le test dans un clone propre restent à faire.
 
 > ⚠️ Le remote DVC `models` est un dossier Google Drive privé : `dvc pull` ne fonctionne que sur un
 > poste qui y a accès. Les données utilisent un autre remote (`storage`) et se récupèrent avec une
@@ -27,6 +32,9 @@ models/
 │   ├── r2_deeplabv3plus_resnet50_wce_dice_20261123-042757/best.pt
 │   ├── r3_unet_resnet34_wce_20261123-055437/best.pt
 │   └── r4_unet_resnet34_dice_20261123-214352/best.pt
+├── pipeline/                       (sorties du pipeline DVC, suivies par dvc.lock)
+│   ├── best.pt                     ← copie du checkpoint R1 (stage train, gelé)
+│   └── model.onnx                  ← export ONNX FP32 (stage export_onnx)
 └── onnx/
     ├── R1_unet_resnet34_shapefix.onnx.dvc   → FP32 de référence (servi par défaut)
     ├── R1_unet_resnet34_int8.onnx.dvc       → INT8 (variante légère)
@@ -51,6 +59,18 @@ Caractéristiques communes : architecture U-Net / ResNet-34 (R1), 24 436 659 par
 entrée `input` float32 `[batch, 3, 512, 512]` (RGB, normalisation ImageNet), sortie `logits`
 `[batch, 3, 512, 512]` ; masque = argmax sur l'axe des classes (`background`, `crack`, `pothole`).
 Leur fabrication est décrite dans [`docs/04_pytorch_vers_onnx.md`](../docs/04_pytorch_vers_onnx.md).
+
+## Sorties du pipeline DVC (`models/pipeline/`)
+
+| Fichier | Taille | SHA-256 | Origine |
+|---|---|---|---|
+| `best.pt` | 97 922 003 o | `55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957` | copie exacte du checkpoint R1 ; **aucun réentraînement** |
+| `model.onnx` | 97 745 474 o | `125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7` | produit par `dvc repro -s export_onnx` |
+
+`model.onnx` est identique, octet par octet, à `onnx/R1_unet_resnet34_shapefix.onnx`. Sa parité avec
+PyTorch est conforme : écart maximal des logits 9,6·10⁻⁵, aucun pixel différent sur 12 images de
+validation (`reports/pipeline/parity.json`). L'API n'utilise **pas** ce dossier : elle charge
+`models/onnx/`. Détails : [`docs/01_pipeline_ml_bout_en_bout.md`](../docs/01_pipeline_ml_bout_en_bout.md).
 
 ## Les trois fichiers de métadonnées
 
@@ -82,7 +102,8 @@ meilleure époque de validation ; l'évaluation finale vérifie leur SHA-256 ava
 ## Dossiers locaux non versionnés
 
 `models/production/` et `models/staging/` existent sur le poste de développement mais sont **vides**
-(Git ne les voit donc pas) et ne sont utilisés par aucun script. Le cycle de vie des modèles
+(Git ne les voit donc pas). Seules les options `--export` et `--promote` de `src/models/evaluate.py` les
+utilisent ; l'API ne les lit pas. Le cycle de vie des modèles
 (`candidate`, `staging`, `production`) est géré par les **alias du Registry MLflow**, pas par ces
 dossiers.
 
@@ -90,5 +111,6 @@ dossiers.
 
 - Ne jamais modifier un fichier de ce dossier : toute nouvelle variante doit être un **nouveau**
   fichier, avec son empreinte et son rapport (c'est le principe suivi par tous les scripts de
-  `src/models/`).
+  `src/models/`). Seule exception : DVC remplace `models/pipeline/model.onnx` quand le stage
+  `export_onnx` est rejoué.
 - L'API vérifie l'empreinte SHA-256 de l'ONNX avant de le charger : un fichier remplacé est refusé.

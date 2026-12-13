@@ -4,7 +4,7 @@ Deux outils complémentaires assurent la traçabilité :
 
 | Outil | Ce qu'il versionne / trace | Où sont les données | Ce que Git contient |
 |---|---|---|---|
-| **DVC** | les **fichiers lourds** : jeu de données, checkpoints, modèles ONNX | cache local + remotes DVC | de petits fichiers `.dvc` (empreinte, taille, chemin) |
+| **DVC** | les **fichiers lourds** (jeu de données, checkpoints, modèles ONNX) et les **étapes** du pipeline | cache local + remotes DVC | de petits fichiers `.dvc` (empreinte, taille, chemin), `dvc.yaml` et `dvc.lock` |
 | **MLflow** | les **expériences** : paramètres, métriques par époque, figures, modèles enregistrés | base SQLite `mlflow/mlflow.db` + artefacts `mlruns/` | rien (dossiers ignorés par Git) |
 
 ## 1. Chaîne de traçabilité
@@ -38,6 +38,41 @@ d'export, celui de l'ONNX dans `backend/app/config.py` et dans les tags du Regis
 
 Fichiers associés : `.dvc/config` (configuration partagée), `.dvc/.gitignore`, `.dvcignore`,
 `models/.gitignore` et `models/onnx/.gitignore` (empêchent Git de versionner les fichiers lourds).
+
+### Pipeline : `dvc.yaml`, `params.yaml`, `dvc.lock`
+
+`dvc.yaml` relie quatre stages : `prepare`, `train`, `evaluate` et `export_onnx`. Leur rôle, leurs
+résultats et leurs protections sont décrits dans [01](01_pipeline_ml_bout_en_bout.md) (§ 1 bis).
+
+Artefacts enregistrés dans `dvc.lock` :
+
+| Stage | Artefact | Empreinte MD5 (DVC) | Stockage |
+|---|---|---|---|
+| `prepare` 🔒 | `artifacts/processed/` (4 342 fichiers) | `1051e6e424a46ecbdab7393514f1013e.dir` | DVC, remote `storage` |
+| `train` 🔒 | `models/pipeline/best.pt` | `5359dc5679a242d37d2746ef75c0d8b0` | DVC, remote `models` |
+| `evaluate` | `reports/pipeline/metrics.json` | `abf5040da7322491b2bb9df38f4f1a20` | Git |
+| `export_onnx` | `models/pipeline/model.onnx` | `a8d83b66d85c3fd0012f43483e88751d` | DVC, remote `models` |
+| `export_onnx` | `reports/pipeline/parity.json` | `bf93a999eadf1f3699ea232ebb4d3390` | Git |
+
+🔒 = stage gelé. Ces deux sorties sont des copies d'artefacts existants, enregistrées par `dvc commit`
+sans exécuter la commande : `best.pt` est le checkpoint R1 (SHA-256 `55ee7570…`), jamais réentraîné.
+
+Ces chemins sont nouveaux : `data.dvc`, `models/checkpoints.dvc` et `models/onnx/*.dvc` ne changent pas.
+
+| Commande | Effet |
+|---|---|
+| `dvc dag`, `dvc stage list` | afficher le pipeline |
+| `dvc status` | comparer les fichiers à `dvc.lock` |
+| `dvc metrics show` | afficher les métriques |
+| `dvc repro --dry` | montrer ce qui serait exécuté ; ne signale pas une sortie de stage gelé absente |
+| `dvc repro` | exécuter les stages actifs dont une entrée a changé |
+
+Deux comportements de DVC à connaître :
+
+- il ne signale pas un changement de code ou de paramètres d'un stage **gelé** ; pour les paramètres,
+  `tests/test_dvc_pipeline.py` et les adaptateurs détectent l'écart ;
+- il accepte un `best.pt` remplacé et met à jour `dvc.lock` ; c'est pourquoi `evaluate` et
+  `export_onnx` vérifient le SHA-256 inscrit dans `params.yaml`.
 
 ### Remotes
 
@@ -77,13 +112,26 @@ dvc pull models/checkpoints.dvc                             # 4 best.pt (R1 à R
 dvc pull data.dvc                                           # 3,9 Go, plus autant dans le cache
 
 # Contrôle
-dvc status                                                  # tout
-dvc status models/checkpoints.dvc                           # un seul élément
+dvc status data.dvc                                         # un seul élément
+dvc status -R models                                        # checkpoints et ONNX
 ```
+
+Sorties du pipeline (après `dvc push`, voir l'avertissement) :
+
+```bash
+dvc pull prepare                                            # artifacts/processed (remote storage)
+dvc pull train export_onnx                                  # best.pt et model.onnx (remote models)
+dvc status                                                  # tout, pipeline compris
+```
+
+> ⚠️ **Pas encore validé** : les sorties du pipeline n'ont pas été envoyées avec `dvc push`. En
+> particulier, `artifacts/processed` n'est pas récupérable ailleurs pour le moment. L'envoi et le test
+> dans un clone propre restent à faire.
 
 > ⚠️ **Ne pas mélanger données et modèles dans un même `dvc pull`.** Constaté avec DVC 3.67.1 : une
 > commande réunissant les modèles (remote `models`) et un fichier de `data/` (remote `storage`) n'a
-> récupéré qu'une partie des modèles, avec un code de sortie 0. `dvc status` révèle ce cas.
+> récupéré qu'une partie des modèles, avec un code de sortie 0. `dvc status` révèle ce cas. Éviter
+> aussi `dvc pull` sans argument, qui réunit les deux remotes.
 
 ### Limites
 
@@ -92,9 +140,10 @@ dvc status models/checkpoints.dvc                           # un seul élément
 > sont ignorés et l'image Docker est construite avec un modèle factice (voir `README.md`, section
 > Intégration continue).
 
-> ⚠️ Pas de `dvc.yaml` : DVC versionne les données et les modèles, mais n'orchestre pas les étapes
-> (pas de `dvc repro`). Les étapes sont lancées par les commandes décrites dans
-> [01](01_pipeline_ml_bout_en_bout.md).
+> ⚠️ Le pipeline DVC ne couvre pas tout : l'audit, le contrôle de fuite, la comparaison R1 à R4, le
+> test final, la quantification, le benchmark et le Registry restent lancés par les commandes décrites
+> dans [01](01_pipeline_ml_bout_en_bout.md). Le rapport `reports/dvc_audit/dvc_audit_report.md`, qui
+> indique l'absence de `dvc.yaml`, est antérieur au pipeline.
 
 > ⚠️ Les tags Git `data-raw-v1` et `data-processed-v1` cités dans
 > `reports/dvc_audit/dvc_audit_report.md` appartenaient à l'**ancien** historique Git. Ils ne sont
@@ -142,6 +191,11 @@ notebook Colab avec `--experiment`.
 > ouverte pour cette documentation ; les informations ci-dessus proviennent des configurations et du
 > rapport T3.
 
+### MLflow et le pipeline DVC
+
+`evaluate` et `export_onnx` n'écrivent **rien** dans MLflow : leurs résultats sont dans
+`reports/pipeline/`. Seul le stage `train`, gelé, créerait un nouveau run s'il était un jour autorisé.
+
 ### Model Registry (état décrit par le rapport T3, 25/11/2026)
 
 | Modèle enregistré | Version | Alias | Contenu |
@@ -173,7 +227,7 @@ l'interface reste blanche tant que le type MIME n'est pas corrigé dans l'enviro
 ```mermaid
 flowchart TB
   subgraph Git
-    code[Code, configs, rapports, fichiers .dvc]
+    code[Code, configs, rapports, fichiers .dvc, dvc.yaml, dvc.lock]
   end
   subgraph DVC
     data[(Données)]

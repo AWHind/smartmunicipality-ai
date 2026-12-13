@@ -1,0 +1,220 @@
+{
+  "split": "val",
+  "model": "unet+resnet34",
+  "image_size": 512,
+  "checkpoint_sha256": "55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957",
+  "best_epoch": 15,
+  "val_miou_fg_at_selection": 0.5412031203576317,
+  "global": {
+    "pixel_acc": 0.9874478770840552,
+    "miou_fg": 0.5412031203576317,
+    "miou_all": 0.6899208860581499,
+    "dice_fg": 0.6986492846852347,
+    "precision_fg": 0.6565587819561666,
+    "recall_fg": 0.7610016677474623,
+    "iou": {
+      "background": 0.9873564174591865,
+      "crack": 0.45943295842314447,
+      "pothole": 0.6229732822921189
+    },
+    "dice": {
+      "background": 0.9936379894266886,
+      "crack": 0.6296047458316171,
+      "pothole": 0.7676938235388523
+    },
+    "precision": {
+      "background": 0.9947181415370591,
+      "crack": 0.5353639832104318,
+      "pothole": 0.7777535807019014
+    },
+    "recall": {
+      "background": 0.9925601806193525,
+      "crack": 0.7641123587335882,
+      "pothole": 0.7578909767613363
+    },
+    "n_pixels": 130023424,
+    "n_images": 496
+  },
+  "by_source": {
+    "cnr-road-dataset": {
+      "pixel_acc": 0.9048652648925781,
+      "miou_fg": 0.36513010399641294,
+      "miou_all": 0.638625778054729,
+      "dice_fg": 0.5349381761159555,
+      "precision_fg": 0.32316042808131495,
+      "recall_fg": 0.4563020805090107,
+      "iou": {
+        "background": 0.912121452113045,
+        "crack": null,
+        "pothole": 0.36513010399641294
+      },
+      "dice": {
+        "background": 0.9540413357164932,
+        "crack": null,
+        "pothole": 0.5349381761159555
+      },
+      "precision": {
+        "background": 0.9503302711142895,
+        "crack": 0.0,
+        "pothole": 0.6463208561626299
+      },
+      "recall": {
+        "background": 0.9577814975531223,
+        "crack": null,
+        "pothole": 0.4563020805090107
+      },
+      "n_pixels": 524288,
+      "n_images": 2
+    },
+    "crack500": {
+      "pixel_acc": 0.9871452331542969,
+      "miou_fg": 0.622785218220652,
+      "miou_all": 0.8048302838377172,
+      "dice_fg": 0.7675510119614254,
+      "precision_fg": 0.34853667521181186,
+      "recall_fg": 0.8538829184739066,
+      "iou": {
+        "background": 0.9868753494547823,
+        "crack": 0.622785218220652,
+        "pothole": null
+      },
+      "dice": {
+        "background": 0.9933943261469225,
+        "crack": 0.7675510119614254,
+        "pothole": null
+      },
+      "precision": {
+        "background": 0.9962633057664984,
+        "crack": 0.6970733504236237,
+        "pothole": 0.0
+      },
+      "recall": {
+        "background": 0.9905418229122617,
+        "crack": 0.8538829184739066,
+        "pothole": null
+      },
+      "n_pixels": 13107200,
+      "n_images": 50
+    },
+    "cracks-and-potholes-in-road": {
+      "pixel_acc": 0.9859246444702149,
+      "miou_fg": 0.4608423769373421,
+      "miou_all": 0.6358644394211502,
+      "dice_fg": 0.6260582898639913,
+      "precision_fg": 0.6123547517239474,
+      "recall_fg": 0.6701010159397927,
+      "iou": {
+        "background": 0.9859085643887665,
+        "crack": 0.3738819320214669,
+        "pothole": 0.5478028218532173
+      },
+      "dice": {
+        "background": 0.9929042878086531,
+        "crack": 0.5442708333333334,
+        "pothole": 0.707845746394649
+      },
+      "precision": {
+        "background": 0.9935751038409052,
+        "crack": 0.44994573717955005,
+        "pothole": 0.7747637662683446
+      },
+      "recall": {
+        "background": 0.9922343769732748,
+        "crack": 0.6886336536122233,
+        "pothole": 0.651568378267362
+      },
+      "n_pixels": 52428800,
+      "n_images": 200
+    },
+    "edmcrack600": {
+      "pixel_acc": 0.9941181818644206,
+      "miou_fg": 0.4606032017453345,
+      "miou_all": 0.7273523330459608,
+      "dice_fg": 0.6307027140498404,
+      "precision_fg": 0.2776510062343165,
+      "recall_fg": 0.7297968945608102,
+      "iou": {
+        "background": 0.9941014643465871,
+        "crack": 0.4606032017453345,
+        "pothole": null
+      },
+      "dice": {
+        "background": 0.9970420082634333,
+        "crack": 0.6307027140498404,
+        "pothole": null
+      },
+      "precision": {
+        "background": 0.9981572149752476,
+        "crack": 0.555302012468633,
+        "pothole": 0.0
+      },
+      "recall": {
+        "background": 0.9959292907347147,
+        "crack": 0.7297968945608102,
+        "pothole": null
+      },
+      "n_pixels": 15728640,
+      "n_images": 60
+    },
+    "gaps384": {
+      "pixel_acc": 0.9677600860595703,
+      "miou_fg": 0.08000870843084962,
+      "miou_all": 0.5238390729894533,
+      "dice_fg": 0.14816308017940835,
+      "precision_fg": 0.08338060124787294,
+      "recall_fg": 0.6642566651604157,
+      "iou": {
+        "background": 0.9676694375480569,
+        "crack": 0.08000870843084962,
+        "pothole": null
+      },
+      "dice": {
+        "background": 0.9835691087969376,
+        "crack": 0.14816308017940835,
+        "pothole": null
+      },
+      "precision": {
+        "background": 0.9985335275471817,
+        "crack": 0.08338060124787294,
+        "pothole": null
+      },
+      "recall": {
+        "background": 0.9690465929224729,
+        "crack": 0.6642566651604157,
+        "pothole": null
+      },
+      "n_pixels": 1048576,
+      "n_images": 4
+    },
+    "pothole600": {
+      "pixel_acc": 0.988356081644694,
+      "miou_fg": 0.6705035893274841,
+      "miou_all": 0.829290006575745,
+      "dice_fg": 0.8027562390301924,
+      "precision_fg": 0.39164758092133345,
+      "recall_fg": 0.8232089805932867,
+      "iou": {
+        "background": 0.988076423824006,
+        "crack": null,
+        "pothole": 0.6705035893274841
+      },
+      "dice": {
+        "background": 0.9940024558245807,
+        "crack": null,
+        "pothole": 0.8027562390301924
+      },
+      "precision": {
+        "background": 0.9947743211518976,
+        "crack": 0.0,
+        "pothole": 0.7832951618426669
+      },
+      "recall": {
+        "background": 0.993231787380124,
+        "crack": null,
+        "pothole": 0.8232089805932867
+      },
+      "n_pixels": 47185920,
+      "n_images": 180
+    }
+  }
+}

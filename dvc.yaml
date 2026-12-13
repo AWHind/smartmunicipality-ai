@@ -1,0 +1,114 @@
+# Pipeline DVC : prepare -> train -> evaluate / export_onnx.
+#
+# frozen: true = `dvc repro` n'exécute jamais la commande du stage, même avec --force.
+# - train reste gelé : le modèle est le checkpoint R1 déjà entraîné, importé et non recalculé ;
+# - prepare est gelé : artifacts/processed reprend data/processed ; le dégeler pour le recalculer ;
+# - evaluate et export_onnx sont actifs (inférence seule, sur la validation).
+# Toutes les sorties vont dans de nouveaux dossiers : data.dvc, models/checkpoints.dvc et
+# models/onnx/*.dvc (modèles servis par l'API) ne sont pas concernés.
+# Le test final (src/models/test.py), à usage unique, est volontairement hors pipeline.
+stages:
+  prepare:
+    desc: Masques en indices de classe, manifeste et statistiques de classes
+    frozen: true
+    cmd: python -m src.data.prepare --config configs/dataset.yaml --out artifacts/processed
+    deps:
+      - data/training
+      - data/validation
+      - data/testing
+      - src/data/prepare.py
+      - src/utils/config.py
+    params:
+      - configs/dataset.yaml:
+    outs:
+      - artifacts/processed
+
+  train:
+    desc: Checkpoint R1 importé ; un réentraînement exige ALLOW_TRAINING=1 et un GPU
+    frozen: true
+    cmd: python -m src.pipeline.train_stage --params params.yaml --out models/pipeline/best.pt
+    deps:
+      - artifacts/processed
+      - data/training
+      - data/validation
+      - src/data/dataset.py
+      - src/models/architecture.py
+      - src/models/metrics.py
+      - src/models/train.py
+      - src/pipeline/__init__.py
+      - src/pipeline/train_stage.py
+      - src/utils/config.py
+    params:
+      - run_name
+      - seed
+      - data
+      - model
+      - train
+      - mlflow
+      - configs/dataset.yaml:
+    outs:
+      - models/pipeline/best.pt:
+          persist: true
+          remote: models
+
+  evaluate:
+    desc: Métriques du checkpoint sur la VALIDATION uniquement
+    cmd: >-
+      python -m src.pipeline.evaluate_stage --params params.yaml
+      --checkpoint models/pipeline/best.pt --out reports/pipeline/metrics.json
+    deps:
+      - artifacts/processed
+      - data/validation
+      - models/pipeline/best.pt
+      - src/data/dataset.py
+      - src/models/architecture.py
+      - src/models/evaluate.py
+      - src/models/metrics.py
+      - src/pipeline/__init__.py
+      - src/pipeline/evaluate_stage.py
+    # Toutes les sections : un écart avec le checkpoint relance le stage, qui échoue alors.
+    params:
+      - run_name
+      - seed
+      - data
+      - model
+      - train
+      - mlflow
+      - checkpoint
+      - configs/dataset.yaml:
+    metrics:
+      - reports/pipeline/metrics.json:
+          cache: false
+
+  export_onnx:
+    desc: Export ONNX FP32, correction de la forme de sortie et parité sur la validation
+    cmd: >-
+      python -m src.pipeline.export_stage --params params.yaml
+      --checkpoint models/pipeline/best.pt --out models/pipeline/model.onnx
+      --report reports/pipeline/parity.json
+    deps:
+      - artifacts/processed
+      - data/validation
+      - models/pipeline/best.pt
+      - src/data/dataset.py
+      - src/models/architecture.py
+      - src/models/evaluate.py
+      - src/models/export_onnx.py
+      - src/models/onnx_fix_output_shape.py
+      - src/pipeline/__init__.py
+      - src/pipeline/export_stage.py
+    params:
+      - run_name
+      - seed
+      - data
+      - model
+      - train
+      - mlflow
+      - checkpoint
+      - configs/dataset.yaml:
+    outs:
+      - models/pipeline/model.onnx:
+          remote: models
+    metrics:
+      - reports/pipeline/parity.json:
+          cache: false

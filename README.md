@@ -17,6 +17,7 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 - [Résultats du modèle](#résultats-du-modèle)
 - [Prérequis](#prérequis)
 - [Données et modèles (DVC)](#données-et-modèles-dvc)
+- [Pipeline DVC](#pipeline-dvc)
 - [Démarrage local](#démarrage-local)
 - [Docker Compose](#docker-compose)
 - [Tests et qualité](#tests-et-qualité)
@@ -36,6 +37,7 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
   confiance bootstrap.
 - Export **ONNX** vérifié (parité PyTorch / ONNX), quantification **INT8** évaluée, benchmark de latence.
 - Versionnement des données et des modèles avec **DVC**, suivi des expériences et registre avec **MLflow**.
+- Pipeline **DVC** en quatre stages (`dvc.yaml`) : préparation, entraînement, évaluation, export ONNX.
 
 **API (backend/)**
 - `POST /predict` et `/predict/visualize` : segmentation, régions, statistiques par classe, image annotée.
@@ -77,12 +79,15 @@ modèle ONNX exporté, sans PyTorch.
 
 ```
 .
+├── dvc.yaml, dvc.lock      Pipeline DVC : stages et empreintes enregistrées
+├── params.yaml             Paramètres du pipeline (modèle R1)
 ├── src/                    Pipeline ML : données, modèles, entraînement, évaluation, export ONNX
+│   └── pipeline/           Adaptateurs appelés par dvc.yaml
 ├── tests/                  Tests du pipeline ML (données synthétiques)
 ├── configs/                Configurations des expériences (R1–R4) et de l'évaluation finale
 ├── notebooks/              Entraînement sur Google Colab
 ├── models/                 Métadonnées ONNX ; poids versionnés par DVC (*.dvc)
-├── reports/                Audits, évaluation finale, export, quantification, benchmark
+├── reports/                Audits, évaluation finale, export, quantification, benchmark, pipeline DVC
 ├── backend/                API FastAPI (app/), tests, Dockerfile — voir backend/README.md
 ├── frontend/
 │   └── smartmunicipality-ai-redesign/   Application Next.js, tests Vitest, Dockerfile
@@ -168,12 +173,16 @@ dvc pull models/checkpoints.dvc models/onnx/R1_unet_resnet34_int8.onnx.dvc
 # Données (3,9 Go, plus autant dans le cache DVC)
 dvc pull data.dvc
 
-# Contrôle : « Data and pipelines are up to date. » si tout a été récupéré
-dvc status
+# Contrôle de ces fichiers : « Data and pipelines are up to date. »
+dvc status data.dvc models/checkpoints.dvc models/onnx/R1_unet_resnet34_shapefix.onnx.dvc models/onnx/R1_unet_resnet34_int8.onnx.dvc
 ```
 
+Les sorties du pipeline DVC se récupèrent à part (voir [Pipeline DVC](#pipeline-dvc)). Sans elles,
+`dvc status` sans argument signale `prepare`, `train` et `export_onnx` comme `deleted`.
+
 > ⚠️ Ne pas mélanger données et modèles dans un même `dvc pull` : avec DVC 3.67.1, une telle commande
-> a récupéré une partie des fichiers seulement, sans signaler d'erreur. Toujours finir par `dvc status`.
+> a récupéré une partie des fichiers seulement, sans signaler d'erreur. Éviter aussi `dvc pull` sans
+> argument, qui réunit les deux remotes. Toujours finir par `dvc status`.
 
 Les modèles sont **déjà entraînés** : aucun entraînement n'est nécessaire pour utiliser le projet. Sans
 le modèle ONNX, l'API démarre en mode dégradé (`/health` : `model_loaded: false`, `/predict` : 503).
@@ -182,6 +191,49 @@ le modèle ONNX, l'API démarre en mode dégradé (`/health` : `model_loaded: fa
 DOI [10.17632/kfth5g2xk3.2](https://data.mendeley.com/datasets/kfth5g2xk3/2). Licence non
 commerciale avec attribution ; certains sous-ensembles sont réservés à un usage académique. Aucune
 image du jeu de données n'est publiée dans ce dépôt.
+
+---
+
+## Pipeline DVC
+
+`dvc.yaml` décrit quatre stages, paramétrés par `params.yaml` ; `dvc.lock` enregistre l'empreinte de
+leurs entrées et de leurs sorties.
+
+| Stage | Sortie | État |
+|---|---|---|
+| `prepare` | `artifacts/processed/` (masques, manifeste, statistiques) | gelé : données déjà préparées |
+| `train` | `models/pipeline/best.pt` (checkpoint R1) | gelé : modèle déjà entraîné, **importé** |
+| `evaluate` | `reports/pipeline/metrics.json` | actif : 496 images de **validation** |
+| `export_onnx` | `models/pipeline/model.onnx`, `reports/pipeline/parity.json` | actif |
+
+```powershell
+dvc dag                        # graphe des stages
+dvc status                     # écarts avec dvc.lock
+dvc repro --dry                # ce qui serait exécuté, sans rien lancer
+dvc repro                      # n'exécute que les stages actifs dont une entrée a changé
+```
+
+Un stage gelé (`frozen: true`) n'est jamais exécuté par `dvc repro`, même avec `--force` :
+**aucun entraînement ne peut démarrer par accident**.
+
+Résultats enregistrés : mIoU de validation **0,5412** (identique à celui du checkpoint) ; export ONNX
+conforme, sans aucun pixel différent de PyTorch sur 12 images de validation. Le fichier obtenu est
+identique, octet par octet, au modèle FP32 servi par l'API.
+
+Sur une autre machine, les sorties du pipeline se récupèrent après les données et les modèles :
+
+```powershell
+dvc pull prepare               # remote storage
+dvc pull train export_onnx     # remote models
+dvc status
+```
+
+> ⚠️ **Pas encore validé** : ces trois dernières commandes supposent que les sorties du pipeline ont
+> été envoyées avec `dvc push`, ce qui n'est pas fait. La récupération complète dans un clone propre
+> reste à tester.
+
+Détails : [`docs/01_pipeline_ml_bout_en_bout.md`](docs/01_pipeline_ml_bout_en_bout.md) et
+[`docs/05_dvc_et_mlflow.md`](docs/05_dvc_et_mlflow.md).
 
 ---
 
@@ -265,6 +317,7 @@ d'autres ports, par exemple `FRONTEND_PORT=3100 BACKEND_PORT=8100 docker compose
 python -m black --check src tests backend
 python -m flake8 src tests backend
 python -m pytest backend/tests -q
+python -m pytest tests/test_dvc_pipeline.py -q    # pipeline DVC : données synthétiques, sans entraînement
 
 # Frontend
 cd frontend/smartmunicipality-ai-redesign

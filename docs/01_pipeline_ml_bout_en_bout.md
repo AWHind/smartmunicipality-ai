@@ -49,8 +49,73 @@ flowchart TD
   ONNX --> API
 ```
 
-Il n'y a **pas** de `dvc.yaml` : les étapes sont lancées par des commandes documentées (une par
-module), et non par un pipeline DVC (constat de `reports/dvc_audit/dvc_audit_report.md`).
+Ce schéma montre l'ensemble du travail réalisé. Son chemin principal est aussi décrit par un
+**pipeline DVC** (`dvc.yaml`, § 1 bis). Les autres étapes (audit, contrôle de fuite, comparaison R1 à
+R4, test final, quantification, benchmark, Registry) restent lancées par des commandes documentées,
+une par module.
+
+## 1 bis. Le pipeline DVC
+
+```mermaid
+flowchart LR
+  D[(data.dvc)] --> P["prepare 🔒<br/>src.data.prepare"]
+  P --> T["train 🔒<br/>src.pipeline.train_stage"]
+  P --> E["evaluate<br/>src.pipeline.evaluate_stage"]
+  P --> X["export_onnx<br/>src.pipeline.export_stage"]
+  T --> E
+  T --> X
+  E --> M["reports/pipeline/metrics.json"]
+  X --> O["models/pipeline/model.onnx<br/>reports/pipeline/parity.json"]
+```
+
+🔒 = stage gelé (`frozen: true`) : `dvc repro` ne l'exécute jamais, même avec `--force`.
+
+| Stage | Rôle | Sortie | Comment la sortie actuelle a été obtenue |
+|---|---|---|---|
+| `prepare` | masques en indices de classe, manifeste, statistiques | `artifacts/processed/` (4 342 fichiers, 25 Mo) | **copie** de `data/processed` ; seuls les chemins de masques du manifeste changent. `prepare.py` n'a pas été relancé |
+| `train` | modèle R1 | `models/pipeline/best.pt` (98 Mo) | **copie** du checkpoint R1 déjà entraîné. Aucun entraînement |
+| `evaluate` | métriques sur la validation | `reports/pipeline/metrics.json` | stage **exécuté** sur CPU (8 min) |
+| `export_onnx` | export FP32, correction de forme, parité | `models/pipeline/model.onnx` (98 Mo), `reports/pipeline/parity.json` | stage **exécuté** sur CPU (moins de 2 min) |
+
+Les sorties copiées ont été enregistrées dans `dvc.lock` avec `dvc commit`, qui calcule les empreintes
+sans exécuter la commande du stage.
+
+**Résultats**
+
+- `evaluate` : **496 images de validation**, mIoU hors fond **0,5412** (fissure 0,4594 ; nid-de-poule
+  0,6230), Dice 0,6986. C'est exactement la valeur enregistrée dans le checkpoint
+  (`val_miou_fg_at_selection`).
+- `export_onnx` : parité **conforme** sur 12 images de validation (2 par source).
+
+| Mesure PyTorch / ONNX Runtime | Obtenu | Seuil |
+|---|---|---|
+| Écart maximal des logits | 9,6·10⁻⁵ | ≤ 10⁻³ |
+| Écart moyen des logits | 1,2·10⁻⁶ | ≤ 10⁻⁴ |
+| Pixels classés différemment | 0 sur 3 145 728 | accord ≥ 99,5 % par image |
+
+Le modèle produit a la même empreinte que l'ONNX FP32 servi par l'API
+(`125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7`). L'API continue de charger
+`models/onnx/R1_unet_resnet34_shapefix.onnx`.
+
+**Paramètres** : `params.yaml` reprend `configs/r1_unet_wce_dice.yaml` (seul `data.manifest` change) et
+fixe le SHA-256 attendu du checkpoint. `configs/r1` à `r4` restent l'historique des expériences.
+
+**Protections** (`src/pipeline/`)
+
+| Risque | Protection |
+|---|---|
+| Entraînement accidentel | stage gelé ; l'adaptateur exige aussi `ALLOW_TRAINING=1` et refuse si `best.pt` existe |
+| Checkpoint remplacé (DVC l'accepte sans erreur) | SHA-256 vérifié avant de charger le fichier |
+| Paramètres différents de ceux du checkpoint | `evaluate` et `export_onnx` s'arrêtent avant tout calcul |
+| Utilisation du test | split `val` écrit en dur ; images « val » obligatoirement dans `data/validation/` |
+| Écrasement d'un modèle ou d'un rapport | écriture limitée à `models/pipeline/` et `reports/pipeline/`, refus si le fichier existe |
+
+**Réentraîner** demanderait de retirer `frozen: true` du stage `train` dans `dvc.yaml`, de mettre
+`best.pt` de côté, de définir `ALLOW_TRAINING=1`, de disposer d'un GPU, puis de reporter la nouvelle
+empreinte dans `params.yaml`. Ce parcours n'a été testé qu'avec des doublures. Éviter `dvc unfreeze` :
+la commande reformate tout `dvc.yaml`.
+
+Le **test final** (§ 6) est volontairement hors pipeline, car il est à usage unique.
 
 ## 2. Les données
 
@@ -123,7 +188,8 @@ R1 = 0,5412 ; R2 = 0,5190 ; R4 = 0,5134 ; R3 = 0,4569 → **R1 retenu**.
 > (`reports/eval/<run>/val/`) et les comparaisons (`reports/comparison/`) produites par
 > `evaluate.py` et `compare.py` sur Colab ne sont pas dans le dépôt. Les valeurs ci-dessus
 > proviennent de `selection_by_validation.json` et ont été **recalculées** lors de l'évaluation
-> finale (`reports/final_test/val_check.json` : écart ≤ 2,6·10⁻⁷).
+> finale (`reports/final_test/val_check.json` : écart ≤ 2,6·10⁻⁷). Pour R1, le détail par classe et par
+> source est désormais produit par le stage `evaluate` (`reports/pipeline/metrics.json`).
 
 ## 6. Étape D — Évaluation finale sur le test (`src/models/test.py`)
 
@@ -168,4 +234,6 @@ Résumé (détails dans [04](04_pytorch_vers_onnx.md)) :
 | Graines | fixées (entraînement 42, bootstrap 20261124, quantification 20261125) |
 | Environnements d'entraînement | Colab et Kaggle, versions de torch / cuDNN différentes (non identiques) |
 | Tests automatisés | `tests/` (pipeline, données synthétiques) et `backend/tests/` ; exécutés par la CI |
-| Pipeline DVC (`dvc repro`) | **absent** : pas de `dvc.yaml` |
+| Pipeline DVC (`dvc repro`) | `evaluate` et `export_onnx` rejouables sur CPU ; `prepare` rejouable après dégel |
+| Entraînement de R1 | **non rejoué** : checkpoint importé ; son commit d'origine (`039eaa4`) n'est plus dans l'historique Git ; un nouvel entraînement demande un GPU et ne garantit pas les mêmes poids |
+| Récupération sur une autre machine | **non validée** pour les sorties du pipeline : `dvc push` et test dans un clone propre à faire (voir [05](05_dvc_et_mlflow.md)) |

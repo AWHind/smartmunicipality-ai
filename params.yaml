@@ -1,0 +1,33 @@
+# Paramètres du pipeline DVC (dvc.yaml) : modèle retenu R1 (U-Net / ResNet-34, WCE + Dice).
+# Les six premières sections reprennent configs/r1_unet_wce_dice.yaml ; seul data.manifest
+# change. Elles décrivent le checkpoint R1 déjà entraîné : les modifier ne réentraîne rien
+# (stage « train » gelé) et fait échouer evaluate / export_onnx (contrôle de cohérence).
+# configs/r1..r4*.yaml restent l'historique des quatre expériences.
+run_name: r1_unet_resnet34_wce_dice
+seed: 42
+data:
+  dataset_config: configs/dataset.yaml
+  manifest: artifacts/processed/manifest.csv
+  image_size: 512
+  num_workers: 2
+model:
+  arch: unet
+  encoder: resnet34
+  pretrained: true
+train:
+  epochs: 30
+  batch_size: 8
+  lr: 0.0003
+  weight_decay: 0.0001
+  amp: true
+  augment: true
+  loss: ce_dice
+  class_weights: true
+  patience: 8
+mlflow:
+  experiment: smartmunicipality-roads
+
+# Checkpoint importé (entraîné sur Colab) : seule empreinte acceptée par evaluate / export_onnx.
+checkpoint:
+  source: models/checkpoints/r1_unet_resnet34_wce_dice_20261123-032536/best.pt
+  sha256: 55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957
