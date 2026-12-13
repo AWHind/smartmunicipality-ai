@@ -1,0 +1,159 @@
+# 05 — DVC et MLflow dans le pipeline
+
+Deux outils complémentaires assurent la traçabilité :
+
+| Outil | Ce qu'il versionne / trace | Où sont les données | Ce que Git contient |
+|---|---|---|---|
+| **DVC** | les **fichiers lourds** : jeu de données, checkpoints, modèles ONNX | cache local + remotes DVC | de petits fichiers `.dvc` (empreinte, taille, chemin) |
+| **MLflow** | les **expériences** : paramètres, métriques par époque, figures, modèles enregistrés | base SQLite `mlflow/mlflow.db` + artefacts `mlruns/` | rien (dossiers ignorés par Git) |
+
+## 1. Chaîne de traçabilité
+
+```mermaid
+flowchart LR
+  D["data.dvc<br/>efebef2d….dir"] -->|données d'entraînement| R["Run MLflow R1<br/>69a484f5…"]
+  R -->|best.pt| C["models/checkpoints.dvc<br/>best.pt R1 : 55ee7570…"]
+  C -->|export| O["R1_unet_resnet34.onnx<br/>5351a541…"]
+  O -->|annotation corrigée| F["R1_unet_resnet34_shapefix.onnx<br/>125c50ee… (DVC)"]
+  F -->|quantification| Q["R1_unet_resnet34_int8.onnx<br/>a743fe62… (DVC)"]
+  F --> RF["Registry<br/>SmartMunicipality-R1-ONNX-FP32 v1"]
+  Q --> RQ["Registry<br/>SmartMunicipality-R1-ONNX-INT8 v1"]
+  F -->|SHA-256 vérifié au chargement| API["API FastAPI"]
+```
+
+Chaque maillon est relié au précédent par une **empreinte** : l'empreinte DVC des données est
+inscrite dans les métadonnées du modèle (`data_dvc_md5`), le SHA-256 du checkpoint dans le rapport
+d'export, celui de l'ONNX dans `backend/app/config.py` et dans les tags du Registry.
+
+## 2. DVC
+
+### Fichiers suivis (dans Git)
+
+| Fichier `.dvc` | Contenu suivi | Taille | Remote |
+|---|---|---|---|
+| `data.dvc` | `data/` : images, masques bruts et traités, `processed/manifest.csv` (13 024 fichiers) | 3 929 687 990 o | par défaut (`storage`) |
+| `models/checkpoints.dvc` | `models/checkpoints/` : les 4 `best.pt` (R1 à R4) | 400 839 746 o | `models` |
+| `models/onnx/R1_unet_resnet34_shapefix.onnx.dvc` | ONNX FP32 servi | 97 745 474 o | `models` |
+| `models/onnx/R1_unet_resnet34_int8.onnx.dvc` | ONNX INT8 | 24 704 672 o | `models` |
+
+Fichiers associés : `.dvc/config` (configuration partagée), `.dvc/.gitignore`, `.dvcignore`,
+`models/.gitignore` et `models/onnx/.gitignore` (empêchent Git de versionner les fichiers lourds).
+
+### Remotes
+
+| Remote | Défini dans | Emplacement |
+|---|---|---|
+| `storage` (par défaut) | `.dvc/config` (suivi par Git) | `/content/drive/MyDrive/smartmunicipality-dvc` — chemin Google Drive vu depuis **Colab** (utilisé par `notebooks/colab_train.ipynb`) |
+| `storage` (surcharge locale) | `.dvc/config.local` (ignoré par Git) | Google Drive monté sur le poste (lecteur H:) |
+| `models` | `.dvc/config.local` (ignoré par Git) | disque local (lecteur G:) |
+
+### Commandes utiles
+
+```bash
+dvc status                                                  # état du cache par rapport aux .dvc
+dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc     # récupérer le modèle servi
+```
+
+### Limites
+
+> ⚠️ Les remotes sont **privés et locaux** (Google Drive personnel, disque G:). Ni un clone du dépôt
+> ni la CI GitHub Actions ne peuvent faire `dvc pull` : en CI, les tests qui demandent le vrai modèle
+> sont ignorés et l'image Docker est construite avec un modèle factice (voir `README.md`, section
+> Intégration continue).
+
+> ⚠️ Pas de `dvc.yaml` : DVC versionne les données et les modèles, mais n'orchestre pas les étapes
+> (pas de `dvc repro`). Les étapes sont lancées par les commandes décrites dans
+> [01](01_pipeline_ml_bout_en_bout.md).
+
+> ⚠️ Les tags Git `data-raw-v1` et `data-processed-v1` cités dans
+> `reports/dvc_audit/dvc_audit_report.md` appartenaient à l'**ancien** historique Git. Ils ne sont
+> pas présents dans l'historique actuel du dépôt (vérifié avec `git tag`).
+
+Les modèles intermédiaires `R1_unet_resnet34.onnx` (export d'origine) et
+`R1_unet_resnet34_fp32_qpreproc.onnx` (prétraitement de quantification) sont conservés **localement
+uniquement** : ignorés par Git et non suivis par DVC.
+
+## 3. MLflow
+
+### Configuration
+
+- **Tracking URI** : `sqlite:///mlflow/mlflow.db`, défini par `setup_mlflow()` dans
+  `src/utils/config.py` (surchargeable par `MLFLOW_TRACKING_URI`). Artefacts dans `mlruns/`.
+- La base du poste est une **copie de travail** de la base d'origine (Google Drive) ; sa provenance
+  est consignée dans `mlflow/LOCAL_STORE_PROVENANCE.json`. Une sauvegarde a été faite avant
+  l'enregistrement des ONNX : `mlflow/backups/mlflow_pre_T3_20261125T085911Z.db`.
+- Version : MLflow 3.18.0.
+
+### Ce que `train.py` enregistre pour chaque run
+
+| Type | Contenu |
+|---|---|
+| Paramètres | configuration complète aplatie (`log_params`), poids de classe |
+| Tags | version du code (commit Git), statut final, reprise éventuelle (`resumed_from_mlflow_run`) |
+| Métriques par époque | `train_loss`, `val_miou_fg`, `val_dice_fg`, toutes les métriques de validation (`val_*`), mIoU de validation **par source** (`val_src_miou_fg_<source>`), `lr`, durées, mémoire GPU (`log_metrics(step=epoch)`) |
+| Métriques finales | `best_val_miou_fg`, `best_epoch` |
+| Artefacts | `config.yaml`, configuration des données, `history.json`, figures (courbes, prédictions de validation) |
+
+Un run interrompu sur Colab est **repris dans le même run MLflow** (même identifiant).
+
+### Expériences
+
+| Expérience | Contenu | Source |
+|---|---|---|
+| `smartmunicipality-roads` | runs d'entraînement R1 à R4 | `configs/r*.yaml` (`mlflow.experiment`) |
+| `smartmunicipality-roads-deployment` (id 5) | 2 runs de « packaging » des ONNX (aucun entraînement) | rapport T3 |
+
+Avant l'enregistrement des ONNX, la base comptait 5 expériences et 10 runs (rapport T3, § 1), y
+compris des runs de test de fumée, de mesure du budget GPU et de contrôle de reprise lancés depuis le
+notebook Colab avec `--experiment`.
+
+> ⚠️ **Non vérifié** : la liste nominative des expériences et des runs. La base MLflow n'a pas été
+> ouverte pour cette documentation ; les informations ci-dessus proviennent des configurations et du
+> rapport T3.
+
+### Model Registry (état décrit par le rapport T3, 25/11/2026)
+
+| Modèle enregistré | Version | Alias | Contenu |
+|---|---|---|---|
+| `smartmunicipality-roads` | v1 | `candidate` | modèle PyTorch R1 |
+| `SmartMunicipality-R1-ONNX-FP32` | v1 | `candidate`, `staging` | ONNX FP32 (SHA `125c50ee…`) |
+| `SmartMunicipality-R1-ONNX-INT8` | v1 | `candidate` | ONNX INT8 (SHA `a743fe62…`) |
+
+- Le cycle de vie utilise des **alias** (les *stages* Staging / Production sont dépréciés depuis
+  MLflow 2.9) : `candidate` = enregistré et vérifié ; `staging` = validé pour l'API ;
+  `production` = sur décision explicite uniquement.
+- **`production` n'est posé sur aucun modèle.**
+- Le SHA-256 est identique entre le fichier du dépôt, la copie stockée par MLflow et le fichier
+  téléchargé depuis le Registry (contrôle `verify` du script).
+- L'API **ne lit pas** le Registry : elle charge l'ONNX depuis `models/onnx/` et vérifie son SHA ;
+  le Registry sert de référence de cycle de vie, avec les mêmes empreintes.
+
+### Ouvrir l'interface MLflow
+
+```powershell
+.\.venv\Scripts\python.exe -m mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --host 127.0.0.1 --port 5000
+```
+
+Puis http://127.0.0.1:5000. Sur un poste Windows où le registre associe `.js` à `text/plain`,
+l'interface reste blanche tant que le type MIME n'est pas corrigé dans l'environnement Python.
+
+## 4. Répartition des rôles
+
+```mermaid
+flowchart TB
+  subgraph Git
+    code[Code, configs, rapports, fichiers .dvc]
+  end
+  subgraph DVC
+    data[(Données)]
+    ckpt[(Checkpoints)]
+    onnx[(Modèles ONNX)]
+  end
+  subgraph MLflow
+    runs[(Runs : paramètres, métriques, artefacts)]
+    reg[(Registry : versions et alias)]
+  end
+  code -->|.dvc pointent vers| data & ckpt & onnx
+  runs -->|best.pt suivi par| ckpt
+  onnx -->|même SHA-256| reg
+```
