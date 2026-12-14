@@ -146,3 +146,17 @@ Pour la faire un jour : découper par groupes de scènes proches (`reports/near_
   p-valeurs descriptives.
 - `low_risk` et `no_near_dup` reposent sur des heuristiques : le risque de fuite est réduit, pas
   supprimé.
+
+## 8. Critères de réussite
+
+Le Cahier des Charges demande de définir des métriques de succès. Celles du projet, avec leur résultat :
+
+| Question | Critère | Fixé avant la mesure ? | Résultat |
+|---|---|---|---|
+| Quel modèle retenir ? | meilleur mIoU hors fond en **validation** | oui (§ 3) | R1 : 0,5412 |
+| L'export ONNX est-il fidèle ? | écart maximal des logits ≤ 10⁻³, accord des pixels ≥ 99,5 % | oui ([04](04_pytorch_vers_onnx.md)) | 9,6·10⁻⁵ ; 100 % |
+| Une version peut-elle être déployée ? | conteneurs sains, modèle chargé, `/predict` protégé | oui ([06](06_deploiement.md)) | staging conforme |
+| Un nouveau modèle peut-il remplacer R1 ? | mIoU de validation supérieur à 0,5412, comparé aussi par source | oui ([08](08_reentrainement.md)) | aucun candidat à ce jour |
+
+> ⚠️ Aucun **niveau minimal** de mIoU n'avait été fixé au départ. Un seuil choisi après coup ne prouverait rien : le bon
+> niveau est à définir avec une commune, sur de vraies photos.

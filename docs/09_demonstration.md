@@ -9,7 +9,7 @@ Support : [slides](presentation/SmartMunicipality-AI.pptx).
 |---|---|
 | Staging en service, avec surveillance | `python deploy/deploy.py staging status`, puis <http://localhost:3200> ; sinon [06](06_deploiement.md#déployer-pas-à-pas) |
 | Deux versions saines dans l'historique | nécessaire au retour arrière de l'étape 9 |
-| Compte Supabase qui se connecte sur <http://localhost:3200> | **à essayer** : cette connexion n'a pas encore été validée |
+| Compte Supabase qui se connecte sur <http://localhost:3200> | validée le 14/12/2026 (inspection créée à 09:22 UTC) ; la refaire la veille |
 | Mot de passe Grafana (compte `admin`) | `GRAFANA_ADMIN_PASSWORD` dans `deploy/.env.staging` ; se connecter avant, ne pas l'afficher |
 | 3 ou 4 photos libres de droits | pas d'images du jeu de données (licence) |
 
@@ -92,9 +92,9 @@ python -m src.flows.drift                                         # remplace le 
 > volontairement. Sans `--log`, le flow lit le vrai journal du staging et demande au moins 50 prédictions ; ce journal
 > repart de zéro à chaque déploiement.
 
-**Ce qui a été joué, et ce qui ne l'a pas été (14/12/2026).** Chaque commande a été exécutée au moins une fois, sans
-interface pour l'essentiel. Non joués : l'enchaînement complet dans cet ordre, une connexion Supabase réelle (jetons
-signés par un faux fournisseur local) et la présentation orale. **À répéter une fois en équipe.**
+**Ce qui a été joué, et ce qui ne l'a pas été (14/12/2026).** Les commandes des étapes 2 à 9 ont été enchaînées dans
+l'ordre, Prefect démarré : **46 s au total, aucune erreur**, alerte `DriftDetecte` déclenchée puis éteinte. Hors de cet
+enchaînement : l'analyse d'une photo et le retour arrière (joués séparément), et l'oral. **À répéter une fois en équipe.**
 
 ## Si quelque chose échoue
 

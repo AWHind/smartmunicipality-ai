@@ -159,7 +159,21 @@ de référence sont conformes :
 > - le **téléchargement depuis Internet** de `best.pt` et `model.onnx` : vu la durée (3 secondes), Google
 >   Drive les avait très probablement déjà en local ;
 > - les **données originales** (3,9 Go), non récupérées dans le clone : `dvc status` les y signale
->   absentes et `dvc repro` n'y a pas été essayé.
+>   absentes. `dvc repro` y a été essayé ensuite, sur la validation seule : voir ci-dessous.
+
+**Recalcul dans un second clone (14/12/2026, commit `1ad86c8`).** Les deux rapports supprimés, puis une seule commande :
+
+```bash
+dvc repro --force --single-item evaluate export_onnx
+```
+
+| Contrôle | Résultat |
+|---|---|
+| Durée, sur processeur | 8 min 44 |
+| `metrics.json` et `parity.json` | identiques aux originaux, mIoU 0,5412 |
+| `model.onnx` | SHA-256 `125c50ee…`, identique au modèle servi |
+
+`prepare` et `train` n'ont pas été relancés. Les fichiers venaient d'une copie du cache local, pas de Google Drive.
 
 > ⚠️ **Ne pas mélanger données et modèles dans un même `dvc pull`.** Constaté avec DVC 3.67.1 : une
 > commande réunissant les modèles (remote `models`) et un fichier de `data/` (remote `storage`) n'a

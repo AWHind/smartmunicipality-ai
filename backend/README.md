@@ -175,7 +175,7 @@ depuis `images`), unicité `(created_by, image_id, model_version_id, params_key)
 `ix_inspections_created_by`, table `schema_version`. Aucune ligne supprimée. Les inspections P1 restent
 **sans propriétaire** : conservées, invisibles par l'API, jamais attribuées automatiquement.
 
-### Migration 3 → 4 (équipes d'intervention) — NON appliquée, sur autorisation
+### Migration 3 → 4 (équipes d'intervention) — appliquée le 14/12/2026 sur la pile de test (port 3100)
 
 Une base en version 3 (ou 2) reste **entièrement utilisable sans écriture** : seules les routes
 d'équipes répondent `503 TEAMS_UNAVAILABLE` et `/health` indique `features.teams = false`.
@@ -238,7 +238,7 @@ Erreurs : corps `{code, message, detail}` — `TASK_NOT_SUPPORTED`, `INVALID_IMA
 ## Tests
 
 ```bash
-python -X utf8 -m pytest backend/tests -v          # 253 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées, surveillance)
+python -X utf8 -m pytest backend/tests -v          # 254 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées, surveillance)
 python -m black --check backend && python -m flake8 backend
 ```
 

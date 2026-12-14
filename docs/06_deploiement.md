@@ -170,5 +170,5 @@ même contenu ; les versions cassées le sont volontairement.
 | Fichier témoin et inspection enregistrés sous `v1` | conservés après chaque retour arrière | — |
 
 > ⚠️ **Non testé** : le workflow `cd.yml` sur GitHub (il n'est pas encore sur `main`, et `CD_ENABLED` n'est pas
-> défini), une publication sur GHCR, un serveur distant, une vraie connexion Supabase (un faux fournisseur local a
-> signé les jetons).
+> défini), une publication sur GHCR, un serveur distant. Les essais ci-dessus utilisaient un faux fournisseur de jetons ;
+> une **vraie** connexion Supabase a ensuite fonctionné sur le staging (inspection créée à 09:22 UTC).
