@@ -9,3 +9,6 @@ services:
   frontend:
     image: ${REGISTRY:?définir REGISTRY}/smartmunicipality-frontend:${IMAGE_TAG:?fourni par deploy.py}
     build: !reset null
+    # Sur un serveur : 127.0.0.1, car Docker contourne le pare-feu ; HTTPS passe par le proxy.
+    ports: !override
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-3000}:3000"

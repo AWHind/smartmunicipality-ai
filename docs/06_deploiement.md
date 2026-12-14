@@ -87,32 +87,82 @@ Une version n'est retenue que si les conteneurs sont sains, le modèle chargé, 
 
 ## Automatisation (GitHub Actions)
 
-[`cd.yml`](../.github/workflows/cd.yml) enchaîne build, publication, staging et production après une CI réussie
-sur `main`. Il est **désactivé** tant que `CD_ENABLED` ne vaut pas `true`. À faire une fois dans GitHub :
+[`cd.yml`](../.github/workflows/cd.yml) publie les images dans GHCR depuis les machines de GitHub, les retélécharge
+pour les contrôler avec le vrai modèle, puis déploie depuis un runner installé sur le serveur.
 
-| Action | Où |
+| Déclencheur | Publication et contrôle | Staging | Production |
+|---|---|---|---|
+| CI réussie sur `main` | oui | oui | non |
+| push sur `cd/**` (essai avant fusion) | oui | oui | non |
+| *Run workflow* sur `main` | oui | oui | seulement si `production` est choisi |
+| *Run workflow*, `rollback-production` | non | non | version saine précédente |
+
+> La production ne part jamais d'un push : le lancement manuel est l'accord humain. Sur un dépôt privé, GitHub ne
+> propose pas d'approbation obligatoire sans offre payante ; ce choix n'en dépend pas.
+
+### 1. Publier le modèle (une fois par modèle)
+
+GitHub n'atteint pas le remote DVC : le fichier ONNX servi est placé dans un paquet GHCR **privé**. Son empreinte est
+comparée à celle de `backend/app/config.py` à chaque construction.
+
+```bash
+docker login ghcr.io -u AWHind          # jeton GitHub « classic », droit write:packages
+IMAGE=ghcr.io/awhind/smartmunicipality-model:125c50eeb2cf
+docker build -f deploy/model.Dockerfile -t $IMAGE \
+  --label org.opencontainers.image.source=https://github.com/AWHind/smartmunicipality-ai .
+docker push $IMAGE
+```
+
+### 2. Variables du dépôt
+
+*Settings → Secrets and variables → Actions → Variables*. Aucun secret : `GITHUB_TOKEN` suffit.
+
+| Variable | Valeur |
 |---|---|
-| Installer un runner auto-hébergé, étiquette `smartmunicipality` (Docker, Python, accès au remote DVC) | Settings → Actions → Runners |
-| Créer les environnements `staging` et `production`, avec approbation obligatoire pour `production` | Settings → Environments |
-| Définir `CD_ENABLED`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DVC_MODELS_REMOTE`, `DEPLOY_CONFIG_DIR` | Settings → Variables |
-| Placer `.env.staging` et `.env.production` dans `DEPLOY_CONFIG_DIR` | sur le runner |
+| `CD_ENABLED` | `true` pour publier |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | valeurs publiques, sans guillemets ; jamais la clé secrète |
+| `DEPLOY_ENABLED` | `true` quand le runner du serveur est en ligne |
+| `DEPLOY_CONFIG_DIR` | dossier des fichiers `.env.*` sur le serveur, par exemple `/srv/smartmunicipality` |
 
-### Contrôles avant d'activer `CD_ENABLED`
+Après la première publication, vérifier dans *Packages* que les trois paquets sont **privés** : deux contiennent le modèle.
 
-- [ ] CI verte sur `main`.
-- [ ] Runner en ligne ; `docker version`, `docker compose version` (2.24 ou plus) et `python --version` y répondent.
-- [ ] `dvc pull` du modèle réussi à la main sur le runner.
-- [ ] `production` exige un approbateur : sans ce réglage, la mise en production serait **immédiate** après staging.
-- [ ] `DEPLOY_CONFIG_DIR` hors du dossier de travail du runner, avec des ports libres dans les deux fichiers `.env`.
-- [ ] Les deux images GHCR sont **privées** après la première publication : elles contiennent le modèle.
-- [ ] Premier essai lancé à la main (*Run workflow*), puis un `rollback` en staging.
+### 3. Préparer le serveur
 
-Le lancement manuel ne vérifie pas que la CI est verte : le faire soi-même. Aucun secret n'est à créer, le jeton
-`GITHUB_TOKEN` suffit et les valeurs Supabase sont publiques.
+Ubuntu 24.04, processeur x86-64, 4 Go de mémoire (staging, production et surveillance), 40 Go de disque. Ouvrir les
+ports 22, 80 et 443 uniquement.
 
-Un runner auto-hébergé est nécessaire : le modèle est sur un remote DVC privé, que les machines de GitHub
-n'atteignent pas. Sur un dépôt privé gratuit, l'approbation obligatoire peut demander une offre payante ; à
-défaut, lancer la production à la main avec `deploy.py`.
+```bash
+curl -fsSL https://get.docker.com | sudo sh                        # Docker et Compose
+sudo useradd -m -s /bin/bash runner && sudo usermod -aG docker runner
+sudo install -d -o runner -m 700 /srv/smartmunicipality
+```
+
+Copier `staging.env.example` et `production.env.example` dans ce dossier sous les noms `.env.staging` et
+`.env.production`, puis les compléter. Pour la production :
+
+| Réglage | Valeur |
+|---|---|
+| `REGISTRY` | `ghcr.io/awhind` |
+| `DOMAIN` | domaine pointant vers le serveur, ou `<adresse IP>.sslip.io` |
+| `PUBLIC_FRONTEND_ORIGIN` | `https://<DOMAIN>` |
+| `MONITORING`, `GRAFANA_ADMIN_PASSWORD` | `1`, mot de passe long |
+
+Installer ensuite le runner sous l'utilisateur `runner`, étiquette `smartmunicipality` : GitHub donne les commandes dans
+*Settings → Actions → Runners → New self-hosted runner*. Dans Supabase, ajouter `https://<DOMAIN>` aux URL autorisées.
+
+### 4. Utiliser la production
+
+| Besoin | Moyen |
+|---|---|
+| Application | `https://<DOMAIN>` ; certificat obtenu et renouvelé par Caddy |
+| Grafana, Prometheus | tunnel : `ssh -L 3001:127.0.0.1:3001 -L 9090:127.0.0.1:9090 <serveur>` |
+| Sauvegarde | automatique avant chaque version, dans `backups/production/` ; à la main : `deploy.py production backup` |
+| Retour arrière | *Run workflow*, `rollback-production` |
+
+> Les sauvegardes restent sur le serveur : en copier une ailleurs régulièrement. Elles contiennent les photos des usagers.
+
+> Essai du 14/12/2026 dans une pile locale temporaire, avec un certificat local : HTTPS contrôlé, archive relue, nouvelle
+> version en 15 s, retour arrière en 16 s, 2 cibles Prometheus actives. **Aucun serveur n'est encore en service.**
 
 ### CI : résultats du 14/12/2026
 

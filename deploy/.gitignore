@@ -1,2 +1,4 @@
 # Historique des déploiements de ce poste
 state/
+# Sauvegardes de la production (données personnelles)
+backups/

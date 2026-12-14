@@ -1,0 +1,10 @@
+# HTTPS de production : certificat Let's Encrypt obtenu et renouvelé par Caddy.
+# Seul le frontend est exposé ; il relaie /api/backend vers l'API sur le réseau Docker.
+{$DOMAIN} {
+	encode gzip
+	# Au-dessus de la limite du frontend (16 Mo), qui répond lui-même par une erreur 413 claire.
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy frontend:3000
+}
