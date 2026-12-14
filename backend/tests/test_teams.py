@@ -181,6 +181,33 @@ def test_team_routes_require_authentication(client, method, path):
     assert r.status_code == 401
 
 
+def test_cors_allows_every_method_the_frontend_calls(client):
+    """Frontend et API sur deux ports (développement) : affecter une équipe passe par PUT."""
+    for path, method in (
+        ("/inspections", "GET"),
+        ("/teams", "POST"),
+        ("/teams/1", "PATCH"),
+        ("/inspections/1/assignment", "PUT"),
+    ):
+        r = client.options(
+            path,
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert r.status_code == 200, f"{method} {path} refusé par le CORS"
+    unused = client.options(
+        "/teams/1",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+    assert unused.status_code == 400  # aucune route DELETE : toujours refusé
+
+
 # ----------------------------------------------------------------------------- base v3
 def make_v3_db(tmp_path):
     url = f"sqlite:///{(tmp_path / 'v3.db').as_posix()}"
