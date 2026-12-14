@@ -238,7 +238,7 @@ Erreurs : corps `{code, message, detail}` — `TASK_NOT_SUPPORTED`, `INVALID_IMA
 ## Tests
 
 ```bash
-python -X utf8 -m pytest backend/tests -v          # 236 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées, surveillance)
+python -X utf8 -m pytest backend/tests -v          # 253 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées, surveillance)
 python -m black --check backend && python -m flake8 backend
 ```
 

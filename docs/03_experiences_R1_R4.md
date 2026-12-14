@@ -120,6 +120,20 @@ Le classement est le même sur les périmètres `low_risk` et `no_near_dup`.
 4. **Coût** : R1 compte 24 436 659 paramètres et un checkpoint de 97,9 Mo, contre 107,1 Mo pour R2
    (`reports/dvc_audit/dvc_audit_report.md`) — un modèle plus léger pour un service sur CPU.
 
+## Validation croisée
+
+Elle n'a **pas** été faite. Ce qui la remplace, et ce qui manque :
+
+| Question | Réponse |
+|---|---|
+| Pourquoi des splits fixes ? | ce sont ceux publiés avec Pothole Mix : les résultats restent comparables |
+| Pourquoi pas un découpage aléatoire ? | des images proches, issues des mêmes scènes, se retrouveraient des deux côtés et gonfleraient les scores |
+| Combien cela coûterait-il ? | 5 entraînements par configuration, soit 20 au lieu de 4, d'environ une heure de GPU chacun ou plus |
+| Comment l'incertitude est-elle estimée ? | bootstrap apparié sur le test (10 000 tirages), intervalles à 95 %, correction de Holm |
+| Que ne mesure-t-on pas ? | la variation due à l'entraînement lui-même (graine, découpage) : un seul entraînement par configuration |
+
+Pour la faire un jour : découper par groupes de scènes proches (`reports/near_duplicates.csv`), jamais par image.
+
 ## 7. Limites (reprises de `reports/final_test/report.md`, § 6)
 
 - R1 et R2 diffèrent à la fois par l'architecture et par l'encodeur.

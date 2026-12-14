@@ -7,6 +7,7 @@ avec le vrai modèle R1, en inférence seule, sur une image synthétique ; ignor
 import io
 import json
 import logging
+import re
 import socket
 import statistics
 import time
@@ -20,6 +21,7 @@ from PIL import Image
 
 from backend.app import monitoring
 from backend.app.auth import Authenticator, AuthSettings, Principal
+from backend.app.config import REPO_ROOT
 from backend.app.db import Persistence, PersistenceSettings
 from backend.app.inference import sha256_file
 from backend.app.main import create_app
@@ -154,6 +156,48 @@ def _gps_jpeg():
     return buf.getvalue()
 
 
+# Valeurs techniques aléatoires : leurs chiffres peuvent former par hasard « 999999 » ou « 5.37 ».
+# Elles seules sont retirées, au format exact attendu : libellés et autres champs restent.
+MEASURES = [
+    r'(?<="request_id": )"[0-9a-f]{32}"',
+    r'(?<="timestamp": )"[-\dT:.]+\+00:00"',
+    r'(?<="duration_ms": )[\d.]+',
+    r'(?<="timing_ms": )\{(?:"\w+_ms": [\d.]+(?:, )?)+\}',
+]
+TIME_SERIES = re.compile(r"sm_\w*(?:_seconds|_created)\w*[ {]")
+
+
+def _without_measures(text):
+    """Texte des journaux et des métriques, sans la valeur des durées, dates et identifiants."""
+    for pattern in MEASURES:
+        text = re.sub(pattern, "<mesure>", text)
+    return "\n".join(
+        re.sub(r" [-+.\de]+$", " <mesure>", line) if TIME_SERIES.match(line) else line
+        for line in text.splitlines()
+    )
+
+
+@pytest.mark.parametrize(
+    "line, leak",
+    [
+        ('sm_http_request_duration_seconds_sum{route="/health"} 0.10999999537', False),
+        ('sm_errors_created{code="HTTP_404"} 1.7999999e+09', False),
+        ('{"duration_ms": 5.37, "status": 404}', False),
+        ('{"timing_ms": {"decode_ms": 5.37, "total_ms": 9.0}, "a": 1}', False),
+        ('{"request_id": "%s"}' % ("999999ab" * 4), False),
+        ('sm_http_request_duration_seconds_sum{route="/inspections/999999"} 0.1', True),
+        ('sm_http_requests_total{route="/inspections/999999"} 1.0', True),
+        ("sm_errors_total 999999.0", True),
+        ('{"request_id": "inspection-999999"}', True),
+        ('{"event": "error", "id": 999999, "duration_ms": 1.2}', True),
+        ('{"event": "prediction", "position": [43.2964, 5.3700]}', True),
+    ],
+)
+def test_leak_check_ignores_measures_only(line, leak):
+    text = _without_measures(line)
+    assert any(s in text for s in ("999999", "43.29", "5.37")) is leak
+
+
 def test_no_personal_data_in_logs_or_metrics(tmp_path, logs, capfd):
     """Parcours complet avec persistance, GPS, jeton, nom de fichier et recherche."""
     persistence = Persistence(
@@ -191,9 +235,11 @@ def test_no_personal_data_in_logs_or_metrics(tmp_path, logs, capfd):
     )
     for kind, secret in SECRETS.items():
         assert secret not in text, kind
-    for position in ("43.29", "5.37", "latitude", "longitude", "gps"):
-        assert position not in text.lower(), position
-    assert "999999" not in text and "/inspections/{inspection_id}" in metrics
+    for word in ("latitude", "longitude", "gps"):
+        assert word not in text.lower(), word
+    for value in ("43.29", "5.37", "999999"):  # position et identifiant demandé
+        assert value not in _without_measures(text), value
+    assert "/inspections/{inspection_id}" in metrics
     assert 'route="unmatched"' in metrics
 
 
@@ -247,6 +293,96 @@ def test_metrics_count_requests_predictions_and_classes(client):
     duration = {"method": "POST", "route": "/predict"}
     assert _value(app, "http_request_duration_seconds_count", **duration) == 1
     assert _value(app, "model_loaded") == 1
+
+
+def _series(app):
+    """Séries exposées -> {(nom, labels triés): valeur}."""
+    return {
+        (s.name, tuple(sorted(s.labels.items()))): s.value
+        for metric in app.state.monitoring.registry.collect()
+        for s in metric.samples
+        if not s.name.endswith("_created")
+    }
+
+
+def test_useful_series_start_at_zero(client):
+    """Sans série à 0, Prometheus ne compterait pas la première erreur (``increase``)."""
+    series = _series(client.app)
+    expected = [
+        ("http_requests_total", _labels("POST", route, status))
+        for route in ("/predict", "/predict/visualize", "/inspections")
+        for status in (200, 500, 503)
+    ]
+    expected += [("http_requests_total", _labels("GET", "/inspections", 500))]
+    expected += [("errors_total", {"code": c}) for c in monitoring.INFERENCE_ERRORS]
+    version = client.get("/health").json()["model_version"]
+    expected += [("predictions_total", {"model_version": version})]
+    for name in ("crack", "pothole"):
+        for metric in ("detected_regions_total", "images_with_class_total"):
+            expected.append((metric, {"class_name": name}))
+        expected.append(("region_confidence_count", {"class_name": name}))
+    route = {"method": "POST", "route": "/predict"}
+    expected.append(("http_request_duration_seconds_count", route))
+    for name, labels in expected:
+        key = (f"sm_{name}", tuple(sorted(labels.items())))
+        assert series.get(key) == 0, key
+    # démarrer ne compte rien : seul l'état du modèle est non nul
+    assert {name for (name, _), value in series.items() if value} == {"sm_model_loaded"}
+    assert not [key for key in series if ("class_name", "background") in key[1]]
+
+
+def test_first_event_reuses_the_initial_series(client):
+    """Les labels créés au démarrage sont bien ceux des événements réels."""
+    before = _series(client.app).keys()
+    assert _post(client, "/predict", _png()).status_code == 200
+    assert _post(client, "/predict", b"xx").status_code == 400
+    added = {key for key in _series(client.app) if key not in before}
+    assert {name.rsplit("_", 1)[0] for name, _ in added} == {
+        "sm_prediction_duration_seconds"
+    }
+
+
+def test_initial_series_without_model():
+    with TestClient(create_app(engine=FakeEngine(loaded=False))) as c:
+        names = {name for name, _ in _series(c.app)}
+        assert "sm_predictions_total" not in names  # version inconnue
+        assert _series(c.app)[("sm_model_loaded", ())] == 0
+        assert ("sm_errors_total", (("code", "MODEL_NOT_LOADED"),)) in _series(c.app)
+
+
+def test_initialization_failure_does_not_stop_the_api(logs, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(monitoring.Monitoring, "_initialize", broken)
+    with TestClient(create_app(engine=FakeEngine())) as c:
+        assert _post(c, "/predict", _png()).status_code == 200
+    assert logs()[0]["event"] == "monitoring_failed"
+
+
+def test_monitoring_configuration_uses_existing_metrics(client):
+    """Alertes et tableau de bord : métriques et routes réellement exposées par l'API."""
+    _post(client, "/predict", _png())
+    exposed = {name for name, _ in _series(client.app)}
+    folder = REPO_ROOT / "monitoring"
+    alerts = (folder / "prometheus" / "alerts.yml").read_text(encoding="utf-8")
+    dashboard = json.loads(
+        (folder / "grafana" / "dashboards" / "smartmunicipality.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    queries = [
+        target["expr"]
+        for panel in dashboard["panels"]
+        for target in panel.get("targets", [])
+    ]
+    for text in (alerts, "\n".join(queries)):
+        # sm_drift_* : publiées par src/flows/drift.py, vérifiées dans tests/test_flows.py
+        used = set(re.findall(r"\bsm_(?!drift_)\w+", text))
+        assert used and used <= exposed, used - exposed
+        paths = client.app.openapi()["paths"]
+        for routes in re.findall(r'route=~"([^"]+)"', text):
+            assert set(routes.split("|")) <= set(paths), routes
 
 
 def test_monitoring_failure_never_breaks_a_prediction(client, logs, monkeypatch):

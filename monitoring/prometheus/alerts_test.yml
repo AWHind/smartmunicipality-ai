@@ -1,0 +1,251 @@
+# Tests des alertes sur des séries simulées : promtool test rules alerts_test.yml
+# Notation : « 0+1x40 » = 0, 1, 2… 40 (une valeur par intervalle) ; « 0x40 » = 41 fois 0.
+
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: API injoignable, seulement après 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="smartmunicipality-api", instance="backend:9100"}'
+        values: "1x5 0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ApiInjoignable
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ApiInjoignable
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ApiInjoignable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: smartmunicipality-api
+              instance: backend:9100
+            exp_annotations:
+              summary: "API injoignable"
+              description: "Prometheus ne lit plus les métriques de backend:9100 depuis 2 minutes."
+
+  - name: Taux d'erreurs élevé (10 % de 5xx, 20 requêtes par minute)
+    interval: 1m
+    input_series:
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="200"}'
+        values: "0+18x30"
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="503"}'
+        values: "0+2x30"
+      # Les contrôles de santé ne doivent pas diluer le taux.
+      - series: 'sm_http_requests_total{method="GET", route="/health", status="200"}'
+        values: "0+500x30"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TauxErreursEleve
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TauxErreursEleve
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Taux d'erreurs serveur élevé"
+              description: "10% des requêtes échouent (5xx) sur 5 minutes."
+
+  - name: Pas d'alerte sous 5 % de 5xx, ni pour des requêtes refusées (4xx)
+    interval: 1m
+    input_series:
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="200"}'
+        values: "0+48x30"
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="400"}'
+        values: "0+50x30"
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="500"}'
+        values: "0+2x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TauxErreursEleve
+        exp_alerts: []
+
+  - name: Pas d'alerte de taux avec moins de 10 requêtes
+    interval: 1m
+    input_series:
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="500"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TauxErreursEleve
+        exp_alerts: []
+
+  - name: Latence élevée (toutes les requêtes entre 2 et 5 s)
+    interval: 1m
+    input_series:
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="2.0"}'
+        values: "0x40"
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="5.0"}'
+        values: "0+1x40"
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="+Inf"}'
+        values: "0+1x40"
+      - series: 'sm_http_request_duration_seconds_count{method="POST", route="/predict"}'
+        values: "0+1x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: LatenceInferenceElevee
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Latence d'inférence élevée"
+              description: "Le p95 des requêtes d'inférence atteint 4.85s sur 10 minutes."
+
+  - name: Pas d'alerte de latence pour une seule requête lente, ni pour une autre route
+    interval: 1m
+    input_series:
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="2.0"}'
+        values: "0x40"
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="5.0"}'
+        values: "0x20 1x20"
+      - series: 'sm_http_request_duration_seconds_bucket{method="POST", route="/predict", le="+Inf"}'
+        values: "0x20 1x20"
+      - series: 'sm_http_request_duration_seconds_count{method="POST", route="/predict"}'
+        values: "0x20 1x20"
+      - series: 'sm_http_request_duration_seconds_bucket{method="GET", route="/inspections", le="2.0"}'
+        values: "0x40"
+      - series: 'sm_http_request_duration_seconds_bucket{method="GET", route="/inspections", le="+Inf"}'
+        values: "0+9x40"
+      - series: 'sm_http_request_duration_seconds_count{method="GET", route="/inspections"}'
+        values: "0+9x40"
+    alert_rule_test:
+      - eval_time: 28m
+        alertname: LatenceInferenceElevee
+        exp_alerts: []
+
+  - name: Modèle non chargé, seulement après 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'sm_model_loaded{job="smartmunicipality-api", instance="backend:9100"}'
+        values: "1x5 0x10"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ModeleNonCharge
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ModeleNonCharge
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: smartmunicipality-api
+              instance: backend:9100
+            exp_annotations:
+              summary: "Modèle non chargé"
+              description: "L'API répond, mais refuse toute analyse (503) : modèle absent ou invalide."
+
+  - name: Trois échecs d'inférence, répartis sur deux routes
+    interval: 1m
+    input_series:
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="500"}'
+        values: "0x10 1 2x30"
+      - series: 'sm_http_requests_total{method="POST", route="/inspections", status="500"}'
+        values: "0x11 1x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ErreursInferenceRepetees
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: ErreursInferenceRepetees
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Erreurs d'inférence répétées"
+              description: "Environ 3 analyses ont échoué (500) en 10 minutes."
+      - eval_time: 30m
+        alertname: ErreursInferenceRepetees
+        exp_alerts: []
+
+  - name: Deux échecs, ou des refus (400 et 503), ne suffisent pas
+    interval: 1m
+    input_series:
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="500"}'
+        values: "0x10 2x30"
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="400"}'
+        values: "0+5x40"
+      - series: 'sm_http_requests_total{method="POST", route="/predict", status="503"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ErreursInferenceRepetees
+        exp_alerts: []
+
+  - name: Aucune prédiction en 24 heures
+    interval: 5m
+    input_series:
+      - series: 'up{job="smartmunicipality-api", instance="backend:9100"}'
+        values: "1x600"
+      - series: 'sm_predictions_total{model_version="R1-fp32-test"}'
+        values: "0x600"
+    alert_rule_test:
+      - eval_time: 12h  # installation récente : pas encore 24 h d'historique
+        alertname: AucunePrediction
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: AucunePrediction
+        exp_alerts:
+          - exp_labels:
+              severity: info
+            exp_annotations:
+              summary: "Aucune prédiction en 24 heures"
+              description: "Aucune analyse réussie depuis 24 heures : absence d'usage ou parcours d'envoi cassé."
+
+  - name: Une prédiction dans les 24 heures suffit
+    interval: 5m
+    input_series:
+      - series: 'up{job="smartmunicipality-api", instance="backend:9100"}'
+        values: "1x600"
+      - series: 'sm_predictions_total{model_version="R1-fp32-test"}'
+        values: "0x200 1x400"
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: AucunePrediction
+        exp_alerts: []
+
+  - name: Drift des données, mais pas des prédictions (avertissement seulement)
+    interval: 1m
+    input_series:
+      - series: 'sm_drift_status{job="smartmunicipality-drift", group="data"}'
+        values: "0x5 2x10"
+      - series: 'sm_drift_status{job="smartmunicipality-drift", group="prediction"}'
+        values: "-1x5 1x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DriftDetecte
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: DriftDetecte
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: smartmunicipality-drift
+              group: data
+            exp_annotations:
+              summary: "Drift détecté"
+              description: "Groupe « data » : les dernières prédictions s'écartent de la référence. Voir docs/07_monitoring.md."
+
+  - name: Contrôle de drift arrêté depuis plus de 2 jours
+    interval: 5m
+    input_series:
+      - series: 'push_time_seconds{job="smartmunicipality-drift"}'
+        values: "0x700"
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: DriftNonVerifie
+        exp_alerts: []
+      - eval_time: 49h
+        alertname: DriftNonVerifie
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              job: smartmunicipality-drift
+            exp_annotations:
+              summary: "Drift non vérifié"
+              description: "Aucun contrôle de drift depuis 2d 1h 0m 0s."

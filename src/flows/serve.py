@@ -1,4 +1,4 @@
-"""Planification des trois flows (processus à laisser ouvert ; Ctrl+C met en pause).
+"""Planification des quatre flows (processus à laisser ouvert ; Ctrl+C met en pause).
 
 Prérequis : `prefect server start` dans un autre terminal, et PREFECT_API_URL défini.
 Usage : python -m src.flows.serve
@@ -6,6 +6,7 @@ Usage : python -m src.flows.serve
 
 import os
 
+from src.flows.drift import drift
 from src.flows.ingestion import ingestion
 from src.flows.pipeline import pipeline
 from src.flows.retraining import retraining
@@ -13,7 +14,8 @@ from prefect import serve  # après src.flows, qui désactive la télémétrie
 
 # Heures UTC. L'ingestion passe avant le contrôle du pipeline, puis les demandes mensuelles.
 SCHEDULES = {
-    ingestion: "0 2 * * *",  # chaque jour
+    ingestion: "0 2 * * *",  # chaque jour ; un lot accepté déclenche une demande
+    drift: "0 5 * * *",  # chaque jour ; un drift déclenche une demande
     pipeline: "0 3 * * 1",  # chaque lundi
     retraining: "0 4 1 * *",  # le 1er du mois : demande seulement, jamais d'entraînement
 }

@@ -216,13 +216,18 @@ Un run interrompu sur Colab est **repris dans le même run MLflow** (même ident
 | `smartmunicipality-roads` | runs d'entraînement R1 à R4 | `configs/r*.yaml` (`mlflow.experiment`) |
 | `smartmunicipality-roads-deployment` (id 5) | 2 runs de « packaging » des ONNX (aucun entraînement) | rapport T3 |
 
-Avant l'enregistrement des ONNX, la base comptait 5 expériences et 10 runs (rapport T3, § 1), y
-compris des runs de test de fumée, de mesure du budget GPU et de contrôle de reprise lancés depuis le
-notebook Colab avec `--experiment`.
+Contenu lu dans une copie de la base le 14/12/2026 (12 runs) :
 
-> ⚠️ **Non vérifié** : la liste nominative des expériences et des runs. La base MLflow n'a pas été
-> ouverte pour cette documentation ; les informations ci-dessus proviennent des configurations et du
-> rapport T3.
+| Expérience | Runs | Meilleur mIoU de validation |
+|---|---|---|
+| `smoke-tests`, `resume-check`, `timing` | 5 essais techniques, sans valeur comparative | — |
+| `smartmunicipality-roads` | R1 | **0,5412** |
+| | R2 | 0,5190 |
+| | R3 | 0,4569 (un premier run, interrompu, porte le statut `KILLED`) |
+| | R4 | 0,5134 |
+| `smartmunicipality-roads-deployment` | enregistrement FP32 et INT8 | — |
+
+![Runs d'entraînement dans MLflow](images/mlflow_runs.png)
 
 ### MLflow et le pipeline DVC
 
@@ -240,11 +245,14 @@ notebook Colab avec `--experiment`.
 - Le cycle de vie utilise des **alias** (les *stages* Staging / Production sont dépréciés depuis
   MLflow 2.9) : `candidate` = enregistré et vérifié ; `staging` = validé pour l'API ;
   `production` = sur décision explicite uniquement.
-- **`production` n'est posé sur aucun modèle.**
+- **`production` n'est posé sur aucun modèle.** [`src/models/promote.py`](../src/models/promote.py) contrôle,
+  pose et retire cet alias ; il n'écrit rien sans `--apply` (voir [08](08_reentrainement.md)).
 - Le SHA-256 est identique entre le fichier du dépôt, la copie stockée par MLflow et le fichier
   téléchargé depuis le Registry (contrôle `verify` du script).
 - L'API **ne lit pas** le Registry : elle charge l'ONNX depuis `models/onnx/` et vérifie son SHA ;
   le Registry sert de référence de cycle de vie, avec les mêmes empreintes.
+
+![Modèle R1 FP32 dans le Model Registry](images/mlflow_registry.png)
 
 ### Ouvrir l'interface MLflow
 

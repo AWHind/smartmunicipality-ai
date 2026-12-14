@@ -10,6 +10,9 @@ Toutes les commandes se lancent **depuis la racine du dépôt**, sous la forme
 src/
 ├── data/      audit, préparation des masques, contrôle des fuites, Dataset PyTorch
 ├── models/    architectures, entraînement, évaluation, export ONNX, quantification, registre
+├── pipeline/  adaptateurs appelés par dvc.yaml
+├── flows/     flows Prefect : ingestion, pipeline, drift, réentraînement
+├── monitoring/  détection de drift, données de référence, rapport Evidently
 └── utils/     configuration, traçabilité (commit Git, MLflow), visualisations
 ```
 
@@ -41,6 +44,15 @@ src/
 | `quantize_onnx.py` | Quantification statique INT8 (QDQ), calibration sur la validation | `python -m src.models.quantize_onnx --src-sha256 <sha>` | `R1_unet_resnet34_int8.onnx`, `reports/quantization_r1/` |
 | `compare_quantized.py` | Comparaison FP32 / INT8 sur les mêmes images de validation | `python -m src.models.compare_quantized --fp32-sha256 … --int8-sha256 …` | `reports/quantization_r1/` |
 | `register_onnx_mlflow.py` | Enregistre FP32 et INT8 dans le Model Registry MLflow | `python -m src.models.register_onnx_mlflow plan\|apply\|verify` | base MLflow (expérience de déploiement) |
+| `promote.py` | Pose ou retire l'alias `production` dans le Registry, après contrôles ; simulation sans `--apply` | `python -m src.models.promote status\|promote\|rollback` | alias et tags MLflow |
+
+### `src/monitoring/`
+
+| Module | Rôle | Commande | Sorties |
+|---|---|---|---|
+| `drift.py` | Lecture du journal de l'API, tests de Kolmogorov-Smirnov, verdict | (bibliothèque, appelée par `src/flows/drift.py`) | — |
+| `reference.py` | Mesures de référence sur la validation, avec le modèle servi | `python -m src.monitoring.reference --out <csv>` | `monitoring/drift/reference.csv` |
+| `evidently_report.py` | Rapport visuel ; s'exécute dans un environnement séparé (`requirements-evidently.txt`) | appelé par le flow si `EVIDENTLY_PYTHON` est défini | `latest.html` |
 
 ### `src/utils/`
 
@@ -89,6 +101,10 @@ aucun autre module de `src/`.)
 | `test_pipeline.py` | orchestration des runs (**sans apprentissage**), reprise, évaluation, comparaison et export sur un mini-projet synthétique |
 | `test_no_training.py` | garde-fou : aucun test n'entraîne de modèle |
 | `test_run_all.py` | `models/run_all` |
+| `test_flows.py` | `flows/` (tous les flows, sans apprentissage) |
+| `test_drift.py` | `monitoring/` |
+| `test_promote.py` | `models/promote` |
+| `test_deploy.py` | `deploy/deploy.py` |
 | `test_final_test.py` | `models/test` sur données **synthétiques** (jamais le vrai Test set) |
 
 `tests/conftest.py` construit un mini-projet temporaire : aucun test ne lit `data/`.

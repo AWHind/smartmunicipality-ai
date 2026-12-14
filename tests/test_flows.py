@@ -4,11 +4,14 @@ Aucun entraînement : DVC et train.py sont remplacés par des doublures. Le seul
 train.main utilise ``no_learning`` (poids figés) ; le garde-fou de conftest.py reste actif.
 """
 
+import json
 import os
+import re
 import shutil
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -19,10 +22,12 @@ from PIL import Image
 from prefect.testing.utilities import prefect_test_harness
 
 from src import flows
+from src.flows import drift as dri
 from src.flows import ingestion as ing
 from src.flows import pipeline as pipe
 from src.flows import retraining as retr
 from src.flows import serve as srv
+from src.monitoring.drift import read_log
 from src.pipeline import sha256
 from src.utils.config import load_yaml
 
@@ -383,6 +388,121 @@ def test_approved_candidate_is_isolated(repo, monkeypatch, no_learning):
         retr.prepare_candidate.fn("orchestration", candidate["request"])
 
 
+# --------------------------------------------------------------- déclenchement et drift
+
+
+def test_accepted_batch_triggers_a_request_not_a_training(repo, training, monkeypatch):
+    monkeypatch.setenv("ALLOW_TRAINING", "1")
+    _batch("refuse", color=(10, 20, 200))
+    ing.ingestion()
+    assert not Path("orchestration/requests").exists()
+    _batch("lot1")
+    ing.ingestion()
+    assert _request_id() and not training
+    assert not Path("orchestration/candidates").exists()
+
+
+def _predictions(brightness, n=80, confidence=0.9):
+    rng = np.random.default_rng(int(brightness))
+    rows = []
+    for i in range(n):
+        crack = {"pixel_ratio": float(rng.uniform(0.01, 0.1)), "regions": 2}
+        crack["mean_confidence"] = confidence * float(rng.uniform(0.9, 1))
+        rows.append(
+            {"event": "prediction", "timestamp": f"2026-12-14T00:{i:03d}"}
+            | {"model_version": "R1", "image_width": 640, "image_height": 480}
+            | {"brightness": float(rng.normal(brightness, 10))}
+            | {"contrast": float(rng.normal(brightness / 3, 3))}
+            | {"classes": {"crack": crack}}
+        )
+    return "\n".join(["INFO: Started", *map(json.dumps, rows)])
+
+
+@pytest.fixture
+def api(monkeypatch):
+    """Doublures de ``docker logs`` et de Pushgateway."""
+    sent = SimpleNamespace(log=_predictions(120), commands=[], pushed=[])
+
+    def run(cmd, timeout):
+        sent.commands.append(cmd)
+        return sent.log
+
+    monkeypatch.setattr(dri, "run_command", run)
+    monkeypatch.setattr(
+        dri, "push_to_gateway", lambda url, job, registry: sent.pushed.append(registry)
+    )
+    monkeypatch.setenv("PUSHGATEWAY_URL", "127.0.0.1:9091")
+    Path("api.log").write_text(_predictions(121, n=300), encoding="utf-8")
+    rows = read_log("api.log").drop(columns="timestamp")
+    rows.to_csv("reference.csv", index=False)
+    return sent
+
+
+def test_drift_is_reported_and_published(repo, training, api):
+    report = dri.drift(reference="reference.csv")
+    assert api.commands == [["docker", "logs", "smartmunicipality-backend-1"]]
+    assert report["data_drift"]["status"] == "stable"
+    (registry,) = api.pushed
+    assert registry.get_sample_value("sm_drift_status", {"group": "data"}) == 0
+    assert registry.get_sample_value("sm_drift_predictions") == 80
+    assert flows.read_json("orchestration/reports/drift/latest.json") == report
+    assert not Path("orchestration/requests").exists()
+
+
+def test_drift_metrics_are_those_of_the_alerts_and_dashboard(repo, api):
+    dri.drift(reference="reference.csv")
+    published = {m.name for m in api.pushed[0].collect()}
+    for path in ("prometheus/alerts.yml", "grafana/dashboards/smartmunicipality.json"):
+        text = (ROOT / "monitoring" / path).read_text(encoding="utf-8")
+        used = set(re.findall(r"\bsm_drift_\w+", text))
+        assert used and used <= published, path
+
+
+def test_drift_triggers_a_request_only_with_new_data(repo, training, api, monkeypatch):
+    """ALLOW_TRAINING=1 compris : un drift n'entraîne jamais."""
+    monkeypatch.setenv("ALLOW_TRAINING", "1")
+    api.log = _predictions(40)
+    assert dri.drift(reference="reference.csv")["data_drift"]["status"] == "drift"
+    assert api.pushed[0].get_sample_value("sm_drift_status", {"group": "data"}) == 2
+    assert not Path("orchestration/requests").exists()  # rien de nouveau à apprendre
+    calls = []
+    monkeypatch.setattr(ing, "retraining", lambda **k: SimpleNamespace(name="-"))
+    _batch("lot1")
+    ing.ingestion()
+    monkeypatch.setattr(
+        dri, "retraining", lambda **k: calls.append(k) or retr.retraining(**k)
+    )
+    dri.drift(reference="reference.csv")
+    assert _request_id() and not training
+    assert calls == [{"root": "orchestration", "return_state": True}]
+
+
+def test_visual_report_never_prevents_the_alert(repo, training, api, monkeypatch):
+    """Evidently tourne à part : ses données sont celles du verdict, son échec est sans effet."""
+    run, seen = dri.run_command, []
+
+    def evidently(cmd, timeout):
+        if Path(cmd[0]).name != "python-evidently":
+            return run(cmd, timeout)
+        assert Path(cmd[0]).is_absolute()  # sous Windows, un chemin relatif échoue
+        seen.append(pd.read_csv(cmd[3]))
+        raise RuntimeError("échec simulé")
+
+    monkeypatch.setattr(dri, "run_command", evidently)
+    monkeypatch.setenv("EVIDENTLY_PYTHON", "python-evidently")
+    api.log = _predictions(40)
+    report = dri.drift(reference="reference.csv")
+    assert report["data_drift"]["status"] == "drift" and len(api.pushed) == 1
+    assert len(seen[0]) == report["predictions"]
+
+
+def test_drift_without_gateway_or_enough_predictions(repo, api, monkeypatch):
+    monkeypatch.delenv("PUSHGATEWAY_URL")
+    api.log = _predictions(40, n=10)
+    report = dri.drift(reference="reference.csv")
+    assert report["data_drift"]["status"] == "insufficient_data" and not api.pushed
+
+
 # --------------------------------------------------------------- planification
 
 
@@ -394,6 +514,7 @@ def test_schedules_never_carry_an_approval(monkeypatch):
         assert not d.parameters, d.flow_name  # en particulier : jamais « approve »
     assert found == {
         "ingestion": "0 2 * * *",
+        "drift": "0 5 * * *",
         "pipeline": "0 3 * * 1",
         "retraining": "0 4 1 * *",
     }

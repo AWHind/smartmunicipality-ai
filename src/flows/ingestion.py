@@ -2,8 +2,8 @@
 
 Un lot n'est lu qu'une fois son fichier READY présent (copie terminée), et une seule fois : le
 rapport existant fait foi. Les fichiers reçus ne sont ni déplacés, ni modifiés, ni supprimés, et
-rien n'est écrit dans data/ : data.dvc garde son empreinte. Un lot accepté n'entraîne rien ; il
-devient seulement utilisable par une demande de réentraînement (retraining.py).
+rien n'est écrit dans data/ : data.dvc garde son empreinte. Un lot accepté déclenche aussitôt le
+flow retraining, qui écrit une DEMANDE et attend une décision : il n'entraîne rien.
 
 Usage : python -m src.flows.ingestion
 """
@@ -19,6 +19,7 @@ from prefect import flow, get_run_logger, task
 
 from src.data.prepare import IMG_EXT, build_decoder, load_mask_array
 from src.flows import ROOT, check_root, read_json, report_failure, write_json
+from src.flows.retraining import retraining
 from src.utils.config import load_yaml
 
 DATASET_CONFIG = "configs/dataset.yaml"
@@ -182,6 +183,9 @@ def ingestion(root: str = str(ROOT), dataset_config: str = DATASET_CONFIG):
         level("%s : %s %s", name, report["status"], report["reasons"][:5])
     if errors:  # sans rapport, ces lots seront repris au prochain passage
         raise RuntimeError(f"Contrôle impossible pour les lots : {errors}")
+    if any(r["status"] == "accepted" for r in reports):
+        state = retraining(root=root, return_state=True)
+        log.info("Nouvelles données. Réentraînement : %s", state.name)
     return reports
 
 

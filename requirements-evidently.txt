@@ -1,0 +1,7 @@
+# Rapport visuel de drift (src/monitoring/evidently_report.py), dans un environnement SÉPARÉ :
+# Evidently 0.7.23 ne fonctionne pas avec pandas 3, utilisé par le projet. Facultatif.
+#   python -m venv .venv-evidently
+#   .venv-evidently\Scripts\pip install -r requirements-evidently.txt
+evidently==0.7.23
+pandas==2.3.3
+numpy<2.4

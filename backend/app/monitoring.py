@@ -41,6 +41,15 @@ LATENCY_BUCKETS = (0.005, 0.025, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60)
 RATIO_BUCKETS = (0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1)
 CONFIDENCE_BUCKETS = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1)
 CLIENT_CLOSED = 499  # client parti avant la réponse (convention nginx)
+# codes d'erreur de l'inférence (main.py) ; HTTP_500 : exception imprévue
+INFERENCE_ERRORS = (
+    "FILE_TOO_LARGE",
+    "HTTP_500",
+    "INVALID_IMAGE",
+    "MODEL_NOT_LOADED",
+    "TASK_NOT_SUPPORTED",
+    "VALIDATION_ERROR",
+)
 
 
 # ----------------------------------------------------------------------------- journaux
@@ -145,6 +154,37 @@ class Monitoring:
         )
         self.model_loaded = make(Gauge, "model_loaded", "1 si le modèle est chargé")
 
+    # -- séries initiales
+    def initialize(self, app):
+        """Crée les séries à zéro au démarrage, sans compter aucun événement.
+
+        Une série n'existe sinon qu'à son premier événement, que Prometheus (``increase``,
+        ``rate``) ne peut pas compter : la première erreur échapperait aux alertes.
+        """
+        try:
+            self._initialize(app)
+        except Exception as e:  # jamais au détriment du démarrage
+            log_event(logging.ERROR, "monitoring_failed", error=type(e).__name__)
+
+    def _initialize(self, app):
+        from .main import _model_version  # ici seulement : main importe ce module
+
+        for route, operations in app.openapi()["paths"].items():
+            for method, operation in operations.items():
+                self.duration.labels(method.upper(), route)
+                for status in {*operation["responses"], "500"}:
+                    self.requests.labels(method.upper(), route, status)
+        for code in INFERENCE_ERRORS:
+            self.errors.labels(code)
+        engine = app.state.engine
+        if not getattr(engine, "is_loaded", False):
+            return
+        info = engine.model_info()
+        self.predictions.labels(_model_version(info))
+        for name in info["classes"][1:]:  # 0 = fond
+            for metric in (self.regions, self.images_with, self.ratio, self.confidence):
+                metric.labels(name)
+
     # -- serveur de métriques
     def start_server(self, env=None):
         """Démarre le port interne si METRICS_PORT est défini -> port, ou None."""
@@ -244,6 +284,15 @@ class MonitoringMiddleware:
         self.app, self.monitoring = app, monitoring
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+
+            async def started(message):
+                if message["type"] == "lifespan.startup.complete":  # moteur chargé
+                    self.monitoring.initialize(scope["app"])
+                await send(message)
+
+            await self.app(scope, receive, started)
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

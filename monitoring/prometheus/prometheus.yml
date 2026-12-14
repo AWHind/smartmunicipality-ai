@@ -1,0 +1,21 @@
+# Prometheus : lecture des métriques de l'API et évaluation des alertes.
+# Monté sur /etc/prometheus par docker-compose.monitoring.yml.
+# Conservation des données (15 jours, 1 Go) : options de lancement dans ce même fichier Compose.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: smartmunicipality-api
+    static_configs:
+      # Port interne des métriques (METRICS_PORT), jamais publié sur l'hôte.
+      - targets: ["backend:9100"]
+
+  - job_name: drift
+    honor_labels: true  # garde le job « smartmunicipality-drift » indiqué par le flow
+    static_configs:
+      - targets: ["pushgateway:9091"]

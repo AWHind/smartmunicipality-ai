@@ -1,0 +1,4 @@
+# Étiquette du runner auto-hébergé de cd.yml, inconnue par défaut d'actionlint.
+self-hosted-runner:
+  labels:
+    - smartmunicipality

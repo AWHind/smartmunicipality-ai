@@ -1,0 +1,11 @@
+# Déploiement staging / production : images déjà construites, lues dans un registre, jamais rebâties.
+# Utilisé par deploy/deploy.py, qui fournit IMAGE_TAG et le fichier d'environnement.
+
+services:
+  backend:
+    image: ${REGISTRY:?définir REGISTRY}/smartmunicipality-backend:${IMAGE_TAG:?fourni par deploy.py}
+    build: !reset null
+
+  frontend:
+    image: ${REGISTRY:?définir REGISTRY}/smartmunicipality-frontend:${IMAGE_TAG:?fourni par deploy.py}
+    build: !reset null

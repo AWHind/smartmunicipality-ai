@@ -7,6 +7,7 @@ models/, runs/, mlflow/ et mlruns/ ne sont jamais des dossiers de sortie des flo
   processed/<lot>/                         masques convertis des lots acceptés
   reports/ingestion/<lot>.json             verdict du contrôle de chaque lot
   reports/pipeline.json                    dernier passage du pipeline DVC
+  reports/drift/                           rapports de drift (latest.json : le dernier)
   requests/<id>.json                       demandes de réentraînement, en attente d'une décision
   candidates/<id>/                         modèle candidat d'un réentraînement autorisé
   failures/                                un fichier par exécution en échec

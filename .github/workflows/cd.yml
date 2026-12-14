@@ -1,0 +1,118 @@
+name: CD
+
+# Construit les images, les publie dans le registre (GHCR), puis déploie en staging et en production.
+#
+# DÉSACTIVÉ tant que la variable de dépôt CD_ENABLED ne vaut pas « true ». Prérequis (une seule fois,
+# voir docs/06_deploiement.md) :
+#   - un runner auto-hébergé, étiquette « smartmunicipality », avec Docker et accès au remote DVC ;
+#   - les environnements GitHub « staging » et « production » (production : approbation obligatoire) ;
+#   - les variables SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (valeurs publiques) et DVC_MODELS_REMOTE ;
+#   - la variable DEPLOY_CONFIG_DIR : dossier du runner contenant .env.staging et .env.production,
+#     où deploy.py garde aussi l'historique nécessaire au retour arrière.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois, jamais interrompu en cours de route.
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Construire et publier les images
+    # Après une CI réussie sur main uniquement (jamais une pull request), ou à la demande sur main.
+    if: >-
+      vars.CD_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: [self-hosted, smartmunicipality]
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      registry: ${{ steps.name.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - id: name
+        # GHCR exige des minuscules.
+        run: echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Récupérer le modèle servi (DVC)
+        # Remote privé : seulement le modèle ONNX, ni données ni checkpoints.
+        env:
+          DVC_MODELS_REMOTE: ${{ vars.DVC_MODELS_REMOTE }}
+        run: |
+          python -m venv "$RUNNER_TEMP/dvc"
+          PATH="$RUNNER_TEMP/dvc/bin:$RUNNER_TEMP/dvc/Scripts:$PATH"
+          pip install --quiet dvc==3.67.1
+          dvc remote modify --local models url "$DVC_MODELS_REMOTE"
+          dvc pull models/onnx/R1_unet_resnet34_shapefix.onnx.dvc
+      - name: Connexion au registre
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Construire et publier
+        env:
+          REGISTRY: ${{ steps.name.outputs.registry }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          docker build -f backend/Dockerfile -t "$REGISTRY/smartmunicipality-backend:$TAG" .
+          docker build -t "$REGISTRY/smartmunicipality-frontend:$TAG" \
+            --build-arg NEXT_PUBLIC_API_BASE_URL=/api/backend \
+            --build-arg BACKEND_INTERNAL_URL=http://backend:8000 \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL" \
+            --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            frontend/smartmunicipality-ai-redesign
+          docker push "$REGISTRY/smartmunicipality-backend:$TAG"
+          docker push "$REGISTRY/smartmunicipality-frontend:$TAG"
+
+  staging:
+    name: Déployer en staging
+    needs: build
+    runs-on: [self-hosted, smartmunicipality]
+    timeout-minutes: 20
+    environment: staging
+    permissions: &read
+      contents: read
+      packages: read
+    steps: &deploy
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Connexion au registre (lecture)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Déployer (retour automatique si la version n'est pas saine)
+        # DEPLOY_CONFIG_DIR : hors du dossier de travail, que checkout nettoie à chaque exécution.
+        env:
+          DEPLOY_CONFIG_DIR: ${{ vars.DEPLOY_CONFIG_DIR }}
+        run: python deploy/deploy.py "$GITHUB_JOB" deploy --tag "$TAG"
+
+  production:
+    name: Déployer en production
+    needs: staging
+    runs-on: [self-hosted, smartmunicipality]
+    timeout-minutes: 20
+    environment: production  # approbation humaine, à configurer dans GitHub
+    permissions: *read
+    steps: *deploy

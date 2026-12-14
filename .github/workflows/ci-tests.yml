@@ -1,9 +1,9 @@
 name: CI
 
-# Contrôle de qualité uniquement : aucune image n'est publiée et aucun déploiement n'est effectué.
+# Contrôle de qualité uniquement : aucune image n'est publiée et aucun déploiement n'est effectué
+# (voir cd.yml). Exécuté à chaque push, sur toutes les branches.
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -61,14 +61,16 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-orchestration.txt
+            requirements.lock.txt
       - name: Installer torch (CPU) puis les dépendances
+        # Versions du verrou, comme en local : sinon une nouvelle version d'un outil peut casser la CI.
         run: |
           pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt -r requirements-orchestration.txt
+          pip install -r requirements.txt -r requirements-orchestration.txt -c requirements.lock.txt
       - name: Black
-        run: black --check src tests
+        run: black --check src tests deploy
       - name: Flake8
-        run: flake8 src tests
+        run: flake8 src tests deploy
       - name: Pytest
         run: |
           mkdir -p ci-reports
@@ -102,6 +104,27 @@ jobs:
             echo "::error::docker-compose.yml accepte une configuration sans Supabase"; exit 1
           fi
           echo "Configuration refusée sans SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY : OK"
+      - name: Surveillance (Prometheus et Grafana)
+        # Fusion des deux fichiers et invariants ; refus attendu sans mot de passe Grafana.
+        run: |
+          files="-f docker-compose.yml -f docker-compose.monitoring.yml"
+          if docker compose $files config --quiet 2>/dev/null; then
+            echo "::error::la surveillance accepte une configuration sans mot de passe Grafana"; exit 1
+          fi
+          export GRAFANA_ADMIN_PASSWORD=ci-placeholder
+          docker compose $files config --format json | python3 .github/scripts/check_monitoring.py
+      - name: Alertes (promtool)
+        # Conteneurs jetables, sans réseau : Prometheus n'est pas démarré. Même version que Compose.
+        run: |
+          image=$(GRAFANA_ADMIN_PASSWORD=ci-placeholder docker compose -f docker-compose.yml \
+            -f docker-compose.monitoring.yml config --format json | jq -r .services.prometheus.image)
+          docker pull --quiet "$image"
+          promtool() {
+            docker run --rm --network none -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+              -w /etc/prometheus --entrypoint promtool "$image" "$@"
+          }
+          promtool check config --lint=all --lint-fatal prometheus.yml
+          promtool test rules alerts_test.yml
 
   backend:
     name: Backend (API)

@@ -21,6 +21,8 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 - [Orchestration (Prefect)](#orchestration-prefect)
 - [Démarrage local](#démarrage-local)
 - [Docker Compose](#docker-compose)
+- [Déploiement, staging et production](#déploiement-staging-et-production)
+- [Monitoring et drift](#monitoring-et-drift)
 - [Image Docker d'entraînement (CPU)](#image-docker-dentraînement-cpu)
 - [Tests et qualité](#tests-et-qualité)
 - [Intégration continue](#intégration-continue)
@@ -40,6 +42,9 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 - Export **ONNX** vérifié (parité PyTorch / ONNX), quantification **INT8** évaluée, benchmark de latence.
 - Versionnement des données et des modèles avec **DVC**, suivi des expériences et registre avec **MLflow**.
 - Pipeline **DVC** en quatre stages (`dvc.yaml`) : préparation, entraînement, évaluation, export ONNX.
+- Orchestration **Prefect** : ingestion, contrôle du pipeline, drift, demandes de réentraînement.
+- Surveillance **Prometheus / Grafana** avec alertes, détection de drift des données et des prédictions.
+- Déploiement staging puis production depuis un registre Docker, avec retour arrière automatique.
 
 **API (backend/)**
 - `POST /predict` et `/predict/visualize` : segmentation, régions, statistiques par classe, image annotée.
@@ -75,6 +80,9 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 Le pipeline d'entraînement (`src/`, PyTorch) est indépendant du service : l'API ne charge que le
 modèle ONNX exporté, sans PyTorch.
 
+Schéma complet (données, modèle, orchestration, CI/CD, surveillance) et choix techniques :
+[`docs/00_architecture.md`](docs/00_architecture.md). Toute la documentation : [`docs/`](docs/README.md).
+
 ---
 
 ## Structure du dépôt
@@ -85,19 +93,25 @@ modèle ONNX exporté, sans PyTorch.
 ├── params.yaml             Paramètres du pipeline (modèle R1)
 ├── src/                    Pipeline ML : données, modèles, entraînement, évaluation, export ONNX
 │   ├── pipeline/           Adaptateurs appelés par dvc.yaml
-│   └── flows/              Flows Prefect : ingestion, pipeline, demandes de réentraînement
+│   ├── flows/              Flows Prefect : ingestion, pipeline, drift, demandes de réentraînement
+│   └── monitoring/         Détection de drift et données de référence
 ├── tests/                  Tests du pipeline ML (données synthétiques)
 ├── configs/                Configurations des expériences (R1–R4) et de l'évaluation finale
-├── notebooks/              Entraînement sur Google Colab
+├── notebooks/              Exploration des données, entraînement sur Google Colab
 ├── models/                 Métadonnées ONNX ; poids versionnés par DVC (*.dvc)
 ├── reports/                Audits, évaluation finale, export, quantification, benchmark, pipeline DVC
 ├── backend/                API FastAPI (app/), tests, Dockerfile — voir backend/README.md
 ├── frontend/
 │   └── smartmunicipality-ai-redesign/   Application Next.js, tests Vitest, Dockerfile
 ├── docker-compose.yml      Lancement de l'API et du frontend
+├── docker-compose.monitoring.yml   Ajoute Prometheus, Pushgateway et Grafana
+├── docker-compose.deploy.yml  Staging / production : images lues dans un registre
+├── deploy/                 Déploiement et retour arrière (deploy.py), exemples de configuration
+├── monitoring/             Configuration Prometheus et Grafana, référence du drift
 ├── docker-compose.train.yml   Environnement d'entraînement, séparé de l'application
 ├── docker/train/           Dockerfile d'entraînement et dépendances Linux verrouillées
-├── .github/workflows/      Intégration continue
+├── .github/workflows/      Intégration continue (ci-tests.yml) et déploiement (cd.yml)
+├── docs/                   Documentation technique et OpenAPI (openapi.json)
 ├── data.dvc                Référence DVC du jeu de données (non versionné dans Git)
 └── .env.example            Variables de Docker Compose (valeurs publiques uniquement)
 ```
@@ -249,11 +263,12 @@ Détails : [`docs/01_pipeline_ml_bout_en_bout.md`](docs/01_pipeline_ml_bout_en_b
 
 ## Orchestration (Prefect)
 
-Trois flows (`src/flows/`) planifient les scripts existants, sans les réécrire :
+Quatre flows (`src/flows/`) planifient les scripts existants, sans les réécrire :
 
 | Flow | Planification (UTC) | Rôle |
 |---|---|---|
-| `ingestion` | chaque jour, 2 h | Contrôle les nouveaux lots (sources, paires image / masque, palette, dimensions, doublons exacts avec les trois splits), puis accepte ou refuse chaque lot |
+| `ingestion` | chaque jour, 2 h | Contrôle les nouveaux lots (sources, paires image / masque, palette, dimensions, doublons exacts avec les trois splits), puis accepte ou refuse chaque lot. Un lot accepté déclenche aussitôt `retraining` |
+| `drift` | chaque jour, 5 h | Compare les dernières prédictions de l'API à la référence, publie le résultat et alerte. Un drift déclenche aussitôt `retraining` |
 | `pipeline` | lundi, 3 h | Vérifie que `train` et `prepare` sont gelés et que le checkpoint est intact ; relance `evaluate` et `export_onnx` **seulement** si DVC les signale comme périmés |
 | `retraining` | le 1er du mois, 4 h | Si de nouveaux lots sont acceptés, écrit une **demande** de réentraînement et attend une décision |
 
@@ -266,13 +281,14 @@ pip install -r requirements-orchestration.txt -c requirements.lock.txt
 $env:DO_NOT_TRACK = "1"; $env:PREFECT_SERVER_ANALYTICS_ENABLED = "false"
 prefect server start
 
-# Terminal 2 : planification des trois flows (à laisser ouvert)
+# Terminal 2 : planification des quatre flows (à laisser ouvert)
 $env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
 python -m src.flows.serve
 ```
 
 Chaque flow peut aussi être lancé seul, sans serveur : `python -m src.flows.ingestion`,
-`python -m src.flows.pipeline --check-only` (ne relance rien), `python -m src.flows.retraining`.
+`python -m src.flows.pipeline --check-only` (ne relance rien), `python -m src.flows.retraining`,
+`python -m src.flows.drift` (conteneur de l'API démarré).
 
 **Déposer un lot** : copier les fichiers dans `orchestration/incoming/<lot>/<source>/images` et `masks`
 (même format que le jeu d'origine), puis créer un fichier vide `READY` dans `<lot>/`. Toutes les sorties
@@ -290,9 +306,13 @@ base MLflow, sans toucher à R1–R4 et sans promotion automatique.
 des sous-processus, aucun autre stage lancé après un échec, un lot en erreur n'empêche pas les autres
 d'être contrôlés. Chaque échec est visible dans l'interface et enregistré dans `orchestration/failures/`.
 
+![Exécutions dans l'interface Prefect](docs/images/prefect_runs.png)
+
 **Limites** : la planification ne tourne que si les deux terminaux restent ouverts. Les quasi-doublons
 (image recadrée ou recompressée) ne sont pas détectés à l'ingestion. Le réentraînement réel n'a pas été
 exécuté : son parcours est testé avec des doublures sans apprentissage.
+
+Procédure complète de mise à jour du modèle : [`docs/08_reentrainement.md`](docs/08_reentrainement.md).
 
 ---
 
@@ -311,7 +331,8 @@ pip install -r backend/requirements-dev.txt
 uvicorn backend.app.main:app --port 8000
 ```
 
-Documentation interactive : <http://localhost:8000/docs>.
+Documentation interactive (Swagger) : <http://localhost:8000/docs>. Le même contrat est versionné dans
+[`docs/openapi.json`](docs/openapi.json) ; un test vérifie qu'il correspond au code.
 
 ### Frontend
 
@@ -369,6 +390,33 @@ d'autres ports, par exemple `FRONTEND_PORT=3100 BACKEND_PORT=8100 docker compose
 
 ---
 
+## Déploiement, staging et production
+
+```bash
+python deploy/deploy.py staging deploy --tag <version>
+python deploy/deploy.py production deploy --tag <version>   # refusé si cette version n'est pas saine en staging
+python deploy/deploy.py production rollback                 # version saine précédente
+```
+
+Les deux environnements sont des piles Docker séparées, alimentées par un registre (GHCR ou local). Une version
+qui ne passe pas les contrôles est remplacée automatiquement par la précédente. Guide pas à pas :
+[`docs/06_deploiement.md`](docs/06_deploiement.md).
+
+---
+
+## Monitoring et drift
+
+```bash
+# .env : choisir GRAFANA_ADMIN_PASSWORD (obligatoire)
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build -d
+```
+
+Grafana : <http://127.0.0.1:3001> ; Prometheus : <http://127.0.0.1:9090/alerts>. Huit alertes couvrent l'API, le
+modèle, la latence et le drift. **Essayée sur une pile isolée, la surveillance n'est pas encore active sur
+l'application en service** ([état réel](docs/07_monitoring.md#état-réel-14122026)). Mesures, seuils, essais et limites : [`docs/07_monitoring.md`](docs/07_monitoring.md).
+
+---
+
 ## Image Docker d'entraînement (CPU)
 
 `docker/train/Dockerfile` fournit l'environnement d'entraînement sous Linux x86_64 : Python 3.13,
@@ -405,8 +453,8 @@ testés.
 
 ```bash
 # Pipeline ML et API
-python -m black --check src tests backend
-python -m flake8 src tests backend
+python -m black --check src tests backend deploy .github/scripts
+python -m flake8 src tests backend deploy .github/scripts
 python -m pytest backend/tests -q
 python -m pytest -q -rs                           # pipeline ML et flows (tests/) : sans entraînement
                                                   # (requirements-orchestration.txt requis)
@@ -444,7 +492,7 @@ $env:ALLOW_TRAINING_TESTS = "1"; python -m pytest -q -m real_training; Remove-It
 ## Intégration continue
 
 Le workflow [`.github/workflows/ci-tests.yml`](.github/workflows/ci-tests.yml) s'exécute sur chaque
-push vers `main`, chaque pull request et à la demande (`workflow_dispatch`). Jeton en lecture seule,
+push (toutes les branches), chaque pull request et à la demande (`workflow_dispatch`). Jeton en lecture seule,
 aucune publication d'image et aucun déploiement.
 
 | Job | Contrôles |
@@ -453,11 +501,19 @@ aucune publication d'image et aucun déploiement.
 | `backend` | Black, Flake8 (y compris `.github/scripts`), Pytest de l'API (bases temporaires) |
 | `frontend` | `npm ci`, version de Next.js installée = déclarée, ESLint, TypeScript, Vitest, build Next.js |
 | `docker` | Vérification des Dockerfiles, build des images de l'API et du frontend, Next.js de l'image = déclaré, utilisateur non root et healthcheck, test de fumée sur un réseau Docker éphémère (relais `/api/backend`, 401 sans jeton, 413 au-delà de la limite) ; build et contrôle de l'image d'entraînement CPU (versions, `pip check`, refus d'entraîner) |
-| `compose` | `docker compose config`, invariants de l'architecture (`.github/scripts/check_compose.py`), refus d'une configuration sans Supabase |
+| `compose` | `docker compose config`, invariants de l'architecture (`.github/scripts/check_compose.py`), refus d'une configuration sans Supabase ; configuration de la surveillance et tests des alertes (`promtool`) |
 | `report` | Tableau récapitulatif ; échec si un job obligatoire échoue **ou est ignoré** ; tests ignorés signalés |
 
 Chaque job de tests publie un résumé (réussis, échoués, ignorés et leur raison) dans l'onglet
 *Summary* de l'exécution.
+
+**Déploiement continu** : [`cd.yml`](.github/workflows/cd.yml) construit et publie les images, puis déploie en
+staging et en production (après approbation). Il est **désactivé** tant que la variable `CD_ENABLED` ne vaut pas
+`true`, et n'a pas encore été exécuté sur GitHub. Mise en service :
+[`docs/06_deploiement.md`](docs/06_deploiement.md#automatisation-github-actions).
+
+Résultats des jobs rejoués en local, et ce qui reste à voir sur GitHub :
+[`docs/06_deploiement.md`](docs/06_deploiement.md#ci--ce-qui-a-été-rejoué-en-local-14122026).
 
 **Limites liées aux artefacts DVC** : le modèle ONNX et les données sont versionnés par DVC sur des
 remotes privés, inaccessibles depuis GitHub Actions. En conséquence :
@@ -489,6 +545,10 @@ dont les identifiants sont fournis par des *secrets* GitHub (jamais dans le YAML
 ## Limites connues
 
 - La sévérité suggérée est une règle à seuils fixes, non calibrée sur des données terrain.
+- Pas de validation croisée : les splits publiés avec le jeu de données sont fixes
+  ([justification](docs/03_experiences_R1_R4.md#validation-croisée)).
+- Les alertes s'affichent dans Prometheus et Grafana, sans envoi d'e-mail ni de message.
+- Le drift n'a été essayé que sur des images de validation, pas sur de vraies photos de production.
 - La détection de déchets n'est pas disponible (aucun modèle servi).
 - Les illustrations de l'interface (`public/images`) ne sont pas incluses : l'interface affiche un
   fond neutre à leur place.

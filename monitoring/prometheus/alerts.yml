@@ -1,0 +1,102 @@
+# Alertes de SmartMunicipality-AI. Tests : alerts_test.yml (promtool test rules alerts_test.yml).
+#
+# SEUILS INDICATIFS : le Cahier des Charges demande des alertes sans fixer de valeur. Ils sont à
+# ajuster sur des mesures réelles. Les alertes sont visibles dans Prometheus et Grafana ; aucune
+# notification n'est envoyée (pas d'Alertmanager).
+#
+# Routes d'inférence : /predict, /predict/visualize et POST /inspections (même modèle).
+
+groups:
+  - name: smartmunicipality-service
+    rules:
+      - alert: ApiInjoignable
+        # Indispensable : API arrêtée, les métriques sm_* disparaissent et les autres alertes se taisent.
+        expr: up{job="smartmunicipality-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API injoignable"
+          description: "Prometheus ne lit plus les métriques de {{ $labels.instance }} depuis 2 minutes."
+
+      - alert: TauxErreursEleve
+        # Plus de 5 % de réponses 5xx sur 5 minutes, à partir de 10 requêtes, hors contrôles de santé.
+        expr: |
+          sum(rate(sm_http_requests_total{route!="/health", status=~"5.."}[5m]))
+            / sum(rate(sm_http_requests_total{route!="/health"}[5m])) > 0.05
+          and
+          sum(increase(sm_http_requests_total{route!="/health"}[5m])) >= 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux d'erreurs serveur élevé"
+          description: "{{ $value | humanizePercentage }} des requêtes échouent (5xx) sur 5 minutes."
+
+      - alert: LatenceInferenceElevee
+        # p95 sur 10 minutes, à partir de 5 requêtes : sur une ou deux mesures, un p95 n'a pas de sens.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(sm_http_request_duration_seconds_bucket{method="POST", route=~"/predict|/predict/visualize|/inspections"}[10m]))) > 2
+          and
+          sum(increase(sm_http_request_duration_seconds_count{method="POST", route=~"/predict|/predict/visualize|/inspections"}[10m])) >= 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latence d'inférence élevée"
+          description: "Le p95 des requêtes d'inférence atteint {{ $value | humanizeDuration }} sur 10 minutes."
+
+  - name: smartmunicipality-modele
+    rules:
+      - alert: ModeleNonCharge
+        expr: sm_model_loaded == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Modèle non chargé"
+          description: "L'API répond, mais refuse toute analyse (503) : modèle absent ou invalide."
+
+      - alert: ErreursInferenceRepetees
+        # Échecs imprévus (500) ; les images refusées (4xx) et le modèle absent (503) n'y sont pas.
+        expr: sum(increase(sm_http_requests_total{method="POST", route=~"/predict|/predict/visualize|/inspections", status="500"}[10m])) >= 3
+        labels:
+          severity: critical
+        annotations:
+          summary: "Erreurs d'inférence répétées"
+          description: "Environ {{ $value | humanize }} analyses ont échoué (500) en 10 minutes."
+
+      - alert: AucunePrediction
+        # vector(0) : aucune série si le modèle n'a jamais été chargé. La dernière condition exige
+        # 24 h d'historique, pour ne pas alerter sur une installation récente.
+        expr: |
+          (sum(increase(sm_predictions_total[24h])) or vector(0)) == 0
+          and on ()
+          count(up{job="smartmunicipality-api"} offset 24h) > 0
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "Aucune prédiction en 24 heures"
+          description: "Aucune analyse réussie depuis 24 heures : absence d'usage ou parcours d'envoi cassé."
+
+  - name: smartmunicipality-drift
+    rules:
+      - alert: DriftDetecte
+        # Publié par src/flows/drift.py : 0 stable, 1 avertissement, 2 drift, -1 données insuffisantes.
+        expr: sm_drift_status == 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "Drift détecté"
+          description: "Groupe « {{ $labels.group }} » : les dernières prédictions s'écartent de la référence. Voir docs/07_monitoring.md."
+
+      - alert: DriftNonVerifie
+        # Contrôle quotidien : au-delà de 2 jours, le flow ne tourne plus.
+        expr: time() - push_time_seconds{job="smartmunicipality-drift"} > 2 * 86400
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Drift non vérifié"
+          description: "Aucun contrôle de drift depuis {{ $value | humanizeDuration }}."
