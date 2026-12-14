@@ -121,10 +121,12 @@ jobs:
           docker pull --quiet "$image"
           promtool() {
             docker run --rm --network none -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+              -v "$PWD/monitoring/server:/etc/prometheus-server:ro" \
               -w /etc/prometheus --entrypoint promtool "$image" "$@"
           }
           promtool check config --lint=all --lint-fatal prometheus.yml
           promtool test rules alerts_test.yml
+          promtool test rules /etc/prometheus-server/test_alerts.yml
 
   backend:
     name: Backend (API)

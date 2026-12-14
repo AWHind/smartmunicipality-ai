@@ -105,13 +105,18 @@ jobs:
             --build-arg NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL" \
             --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             frontend/smartmunicipality-ai-redesign
+          # Deux étiquettes fixes pour la même image : le commit, et la version lisible de l'API.
+          api=$(sed -nE 's/^API_VERSION = "([0-9.]+)".*/\1/p' backend/app/main.py)
+          version="v$api-${TAG:0:7}"
           echo "### Images publiées" >> "$GITHUB_STEP_SUMMARY"
           for name in backend frontend; do
             image="$registry/smartmunicipality-$name"
+            docker tag "$image:$TAG" "$image:$version"
             docker push --quiet "$image:$TAG"
+            docker push --quiet "$image:$version"
             digest=$(docker image inspect -f '{{index .RepoDigests 0}}' "$image:$TAG")
             echo "$name=$digest" >> "$GITHUB_OUTPUT"
-            echo "- $image:$TAG, $digest" >> "$GITHUB_STEP_SUMMARY"
+            echo "- $image:$TAG ($version), $digest" >> "$GITHUB_STEP_SUMMARY"
           done
 
   verify:

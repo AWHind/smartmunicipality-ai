@@ -8,6 +8,10 @@ global:
 
 rule_files:
   - alerts.yml
+  - /etc/prometheus-server/alerts*.yml  # serveur uniquement (docker-compose.server.yml)
+
+scrape_config_files:
+  - /etc/prometheus-server/jobs*.yml  # idem ; fichier absent ailleurs : ignoré
 
 scrape_configs:
   - job_name: smartmunicipality-api

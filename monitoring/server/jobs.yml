@@ -1,0 +1,22 @@
+# Cibles propres à un serveur, lues par prometheus.yml (scrape_config_files).
+# Présent dans Prometheus seulement avec docker-compose.server.yml.
+scrape_configs:
+  - job_name: serveur
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: site
+    # blackbox ouvre l'adresse publique comme un navigateur : DNS, HTTPS, certificat, réponse.
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    scrape_interval: 30s
+    file_sd_configs:
+      - files: ["/etc/prometheus-targets/site.json"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

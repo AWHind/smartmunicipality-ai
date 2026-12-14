@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import json
 import tarfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -164,6 +165,20 @@ def test_domain_adds_a_checked_https_proxy(dep, monkeypatch):
     dep.module.main(["staging", "deploy", "--tag", "v1"])
     assert "docker-compose.https.yml" in dep.commands[-1]
     assert "https://example.org/api/backend/health" in urls
+    assert "docker-compose.server.yml" not in dep.commands[-1]  # MONITORING=0
+
+
+def test_server_monitoring_targets_the_public_address(dep):
+    path = dep.module.env_file("staging")
+    text = path.read_text().replace("MONITORING=0", "MONITORING=1")
+    path.write_text(text + "DOMAIN=example.org\n", encoding="utf-8")
+    dep.module.main(["staging", "deploy", "--tag", "v1"])
+    files = [a for a in dep.commands[-1] if a.endswith(".yml")]
+    assert files[-2:] == ["docker-compose.server.yml", "docker-compose.deploy.yml"]
+    folder = dep.module.CONFIG / "state" / "prometheus-staging"
+    (target,) = json.loads((folder / "site.json").read_text(encoding="utf-8"))
+    assert target["labels"] == {"environment": "staging"}
+    assert target["targets"][0] == "https://example.org/"
 
 
 def test_version_without_valid_https_is_refused(dep, monkeypatch):

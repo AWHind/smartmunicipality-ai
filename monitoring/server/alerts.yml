@@ -1,0 +1,40 @@
+# Alertes d'un serveur public. Seuils indicatifs. Tests : test_alerts.yml.
+groups:
+  - name: smartmunicipality-serveur
+    rules:
+      - alert: SiteInaccessible
+        expr: probe_success{job="site"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Site inaccessible"
+          description: "{{ $labels.instance }} ne répond plus correctement depuis 2 minutes."
+
+      - alert: CertificatBientotExpire
+        # Caddy renouvelle environ 30 jours avant : sous 14 jours, le renouvellement échoue.
+        expr: probe_ssl_earliest_cert_expiry{job="site"} - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Certificat HTTPS bientôt expiré"
+          description: "{{ $labels.instance }} : expiration dans {{ $value | humanizeDuration }}."
+
+      - alert: DisquePresquePlein
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disque presque plein"
+          description: "Il reste {{ $value | humanizePercentage }} de place : base, photos et sauvegardes sont menacées."
+
+      - alert: MemoireFaible
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mémoire du serveur presque pleine"
+          description: "Il reste {{ $value | humanizePercentage }} de mémoire disponible."

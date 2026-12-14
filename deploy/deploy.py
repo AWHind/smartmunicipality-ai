@@ -85,6 +85,19 @@ def save(environment, entries):
     os.replace(tmp, path)
 
 
+def write_targets(environment, domain):
+    """Adresses publiques que Prometheus teste, avec l'environnement en étiquette."""
+    folder = CONFIG / "state" / f"prometheus-{environment}"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o755)  # lu par l'utilisateur du conteneur Prometheus
+    urls = [f"https://{domain}/", f"https://{domain}/api/backend/health"]
+    target = {"targets": urls, "labels": {"environment": environment}}
+    path = folder / "site.json"
+    path.write_text(json.dumps([target], indent=2) + "\n", encoding="utf-8")
+    path.chmod(0o644)
+    return folder
+
+
 def compose(environment, tag, *args, stdout=None):
     files = ["docker-compose.yml"]
     settings = read_env(environment)
@@ -92,12 +105,16 @@ def compose(environment, tag, *args, stdout=None):
         files.append("docker-compose.monitoring.yml")
     if settings.get("DOMAIN"):
         files.append("docker-compose.https.yml")
+        if settings.get("MONITORING") == "1":
+            files.append("docker-compose.server.yml")
     files.append("docker-compose.deploy.yml")  # en dernier : ses images l'emportent
     cmd = ["docker", "compose", "-p", f"sm-{environment}"]
     cmd += ["--env-file", str(env_file(environment))]
     for name in files:
         cmd += ["-f", name]
     env = os.environ | {"IMAGE_TAG": tag}
+    if settings.get("DOMAIN"):
+        env["PROMETHEUS_TARGETS"] = str(write_targets(environment, settings["DOMAIN"]))
     if subprocess.run([*cmd, *args], cwd=REPO, env=env, stdout=stdout).returncode:
         raise DeployError(f"docker compose {args[0]} a échoué")
 

@@ -1,0 +1,47 @@
+# Surveillance du serveur : processeur, mémoire, disque, et site vu par son adresse publique.
+# Ajouté par deploy/deploy.py quand DOMAIN et MONITORING=1 sont définis. Aucun port publié.
+
+services:
+  prometheus:
+    volumes:
+      - ./monitoring/server:/etc/prometheus-server:ro
+      # Adresses à tester et nom de l'environnement, écrits par deploy.py.
+      - ${PROMETHEUS_TARGETS:?fourni par deploy.py}:/etc/prometheus-targets:ro
+
+  node-exporter:
+    image: prom/node-exporter:v1.11.1
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.filesystem
+      - --collector.loadavg
+      - --collector.meminfo
+      - --collector.netdev
+      - --collector.time
+      - --collector.uname
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/docker/.+|var/lib/containerd/.+)($$|/)
+    pid: host
+    volumes:
+      - /:/host:ro
+    networks: [monitoring]
+    mem_limit: 64m
+    logging: &rotation
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.28.0
+    networks: [monitoring]
+    mem_limit: 64m
+    logging: *rotation
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

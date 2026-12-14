@@ -1,0 +1,45 @@
+# promtool test rules test_alerts.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: site coupé, disque plein, mémoire pleine, certificat proche de la fin
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="site", instance="https://x/"}'
+        values: "1x5 0x90"
+      - series: 'probe_ssl_earliest_cert_expiry{job="site", instance="https://x/"}'
+        values: "864000x95"  # 10 jours après l'origine des temps
+      - series: 'node_filesystem_avail_bytes{mountpoint="/"}'
+        values: "10x95"
+      - series: 'node_filesystem_size_bytes{mountpoint="/"}'
+        values: "100x95"
+      - series: 'node_memory_MemAvailable_bytes'
+        values: "5x95"
+      - series: 'node_memory_MemTotal_bytes'
+        values: "100x95"
+    promql_expr_test:
+      - expr: count(ALERTS{alertstate="firing"})
+        eval_time: 5m
+        exp_samples: []
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 80m
+        exp_samples:
+          - {labels: '{alertname="SiteInaccessible"}', value: 1}
+          - {labels: '{alertname="CertificatBientotExpire"}', value: 1}
+          - {labels: '{alertname="DisquePresquePlein"}', value: 1}
+          - {labels: '{alertname="MemoireFaible"}', value: 1}
+  - name: serveur en bon état
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="site", instance="https://x/"}'
+        values: "1x90"
+      - series: 'probe_ssl_earliest_cert_expiry{job="site", instance="https://x/"}'
+        values: "5184000x90"
+      - series: 'node_filesystem_avail_bytes{mountpoint="/"}'
+        values: "60x90"
+      - series: 'node_filesystem_size_bytes{mountpoint="/"}'
+        values: "100x90"
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 80m
+        exp_samples: []

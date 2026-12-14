@@ -1,0 +1,41 @@
+name: Drift de la production
+
+# Chaque jour, sur le serveur : lit le journal de l'API de production, le compare à la référence
+# et envoie le résultat au Pushgateway de production. Aucun entraînement : ALLOW_TRAINING absent.
+# Sous 50 prédictions, le résultat est « insufficient_data » : aucune conclusion n'est tirée.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Comparer les dernières prédictions à la référence
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, smartmunicipality]
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Dépendances du contrôle
+        run: |
+          python -m venv "$RUNNER_TEMP/drift"
+          "$RUNNER_TEMP/drift/bin/pip" install --quiet -c requirements.lock.txt \
+            -r requirements-orchestration.txt pandas pyyaml psutil
+      - name: Contrôler
+        env:
+          API_CONTAINER: sm-production-backend-1
+          PUSHGATEWAY_URL: 127.0.0.1:${{ vars.PRODUCTION_PUSHGATEWAY_PORT || '9091' }}
+          PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+        run: |
+          "$RUNNER_TEMP/drift/bin/python" -m src.flows.drift
+          { echo '### Drift de la production'; echo '```json'
+            cat orchestration/reports/drift/latest.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

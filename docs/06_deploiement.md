@@ -128,41 +128,81 @@ Après la première publication, vérifier dans *Packages* que les trois paquets
 
 ### 3. Préparer le serveur
 
-Ubuntu 24.04, processeur x86-64, 4 Go de mémoire (staging, production et surveillance), 40 Go de disque. Ouvrir les
-ports 22, 80 et 443 uniquement.
+Ubuntu 24.04, processeur x86-64, 4 Go de mémoire, 40 Go de disque ou plus. Chez l'hébergeur, ouvrir les ports 22, 80 et
+443 seulement.
 
 ```bash
-curl -fsSL https://get.docker.com | sudo sh                        # Docker et Compose
-sudo useradd -m -s /bin/bash runner && sudo usermod -aG docker runner
-sudo install -d -o runner -m 700 /srv/smartmunicipality
+scp deploy/server-setup.sh deploy/*.env.example <serveur>:
+ssh <serveur> sudo bash server-setup.sh       # Docker, pare-feu, SSH par clé, utilisateur « runner »
 ```
 
-Copier `staging.env.example` et `production.env.example` dans ce dossier sous les noms `.env.staging` et
-`.env.production`, puis les compléter. Pour la production :
+### 4. Configurer et brancher le serveur
+
+Placer les deux modèles dans `/srv/smartmunicipality` sous les noms `.env.staging` et `.env.production` (propriétaire
+`runner`, droits 600), puis les compléter. En production :
 
 | Réglage | Valeur |
 |---|---|
 | `REGISTRY` | `ghcr.io/awhind` |
 | `DOMAIN` | domaine pointant vers le serveur, ou `<adresse IP>.sslip.io` |
 | `PUBLIC_FRONTEND_ORIGIN` | `https://<DOMAIN>` |
-| `MONITORING`, `GRAFANA_ADMIN_PASSWORD` | `1`, mot de passe long |
+| `MONITORING`, `GRAFANA_ADMIN_PASSWORD` | `1`, mot de passe long créé sur le serveur |
 
-Installer ensuite le runner sous l'utilisateur `runner`, étiquette `smartmunicipality` : GitHub donne les commandes dans
+Installer le runner sous l'utilisateur `runner`, étiquette `smartmunicipality` : GitHub donne les commandes dans
 *Settings → Actions → Runners → New self-hosted runner*. Dans Supabase, ajouter `https://<DOMAIN>` aux URL autorisées.
 
-### 4. Utiliser la production
+### 5. Utiliser la production
 
 | Besoin | Moyen |
 |---|---|
 | Application | `https://<DOMAIN>` ; certificat obtenu et renouvelé par Caddy |
-| Grafana, Prometheus | tunnel : `ssh -L 3001:127.0.0.1:3001 -L 9090:127.0.0.1:9090 <serveur>` |
-| Sauvegarde | automatique avant chaque version, dans `backups/production/` ; à la main : `deploy.py production backup` |
+| Grafana, Prometheus | `ssh -L 3001:127.0.0.1:3001 -L 9090:127.0.0.1:9090 <serveur>`, puis <http://localhost:3001> |
+| Drift | [`drift.yml`](../.github/workflows/drift.yml), chaque jour sur le serveur, une fois sur `main` |
+| Sauvegarde | automatique avant chaque version, dans `backups/production/` |
 | Retour arrière | *Run workflow*, `rollback-production` |
+
+Commandes de contrôle, sur le serveur :
+
+```bash
+curl -s https://<DOMAIN>/api/backend/health                     # modèle chargé, version
+docker ps --filter name=sm-production                           # état des conteneurs
+curl -s http://127.0.0.1:9090/api/v1/targets | grep -o '"health":"[a-z]*"'   # cibles de Prometheus
+sudo ls -l /srv/smartmunicipality/backups/production            # sauvegardes
+sudo cat /srv/smartmunicipality/state/production.json           # versions saines ; la dernière est en service
+```
 
 > Les sauvegardes restent sur le serveur : en copier une ailleurs régulièrement. Elles contiennent les photos des usagers.
 
+### Ce que la production surveille
+
+| Sujet | Mesures | Tableau Grafana |
+|---|---|---|
+| Serveur | processeur, mémoire, disque | *Serveur* |
+| Site public | disponibilité, temps de réponse, certificat, par l'adresse HTTPS | *Serveur* |
+| API | requêtes, erreurs, latence | *SmartMunicipality-AI* |
+| Modèle | prédictions, erreurs, durée d'inférence | *SmartMunicipality-AI* |
+| Drift | données et prédictions, à partir de 50 analyses | *SmartMunicipality-AI* |
+
+Chaque pile a son propre Prometheus et son propre Grafana : staging et production ne se mélangent pas. Le tableau
+*Serveur* affiche le nom de l'environnement. Douze alertes en production : les huit habituelles, plus site inaccessible,
+certificat bientôt expiré, disque presque plein et mémoire faible ([`alerts.yml`](../monitoring/server/alerts.yml)).
+
+### Présenter le CD et la surveillance
+
+| Étape | À dire | À ouvrir |
+|---|---|---|
+| 1. Déclenchement | Un commit validé par la CI lance le CD | [`cd.yml`](../.github/workflows/cd.yml), puis l'onglet *Actions* |
+| 2. Construction | GitHub récupère le modèle, vérifie son empreinte et construit deux images | job *Construire et publier les images* |
+| 3. Publication | Chaque image porte le commit, une version lisible et une empreinte unique | onglet *Packages* |
+| 4. Contrôle | Une machine neuve retélécharge les images et les teste avec le vrai modèle | job *Retélécharger et contrôler les images* |
+| 5. Staging | Le serveur installe la version ; en cas d'échec, l'ancienne revient | [`deploy.py`](../deploy/deploy.py), fonction `deploy` |
+| 6. Production | Une personne la lance ; les données sont sauvegardées avant | *Run workflow*, fonction `backup` |
+| 7. HTTPS | Caddy est la seule porte d'entrée et gère le certificat | [`Caddyfile`](../deploy/Caddyfile), [`docker-compose.https.yml`](../docker-compose.https.yml) |
+| 8. Surveillance | Prometheus mesure, Grafana affiche, les alertes préviennent | [`docker-compose.server.yml`](../docker-compose.server.yml), tableaux Grafana |
+| 9. CT | Un drift ou un nouveau lot crée une **demande** ; une personne autorise l'entraînement | [`retraining.py`](../src/flows/retraining.py), [08](08_reentrainement.md) |
+
 > Essai du 14/12/2026 dans une pile locale temporaire, avec un certificat local : HTTPS contrôlé, archive relue, nouvelle
-> version en 15 s, retour arrière en 16 s, 2 cibles Prometheus actives. **Aucun serveur n'est encore en service.**
+> version en 15 s, retour arrière en 16 s, 5 cibles Prometheus lues, alerte `SiteInaccessible` déclenchée. **Aucun serveur n'est encore en service.**
 
 ### CI : résultats du 14/12/2026
 
