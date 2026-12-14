@@ -18,6 +18,7 @@ suivre les inspections (statuts, sévérité, équipes) et de consulter statisti
 - [Prérequis](#prérequis)
 - [Données et modèles (DVC)](#données-et-modèles-dvc)
 - [Pipeline DVC](#pipeline-dvc)
+- [Orchestration (Prefect)](#orchestration-prefect)
 - [Démarrage local](#démarrage-local)
 - [Docker Compose](#docker-compose)
 - [Image Docker d'entraînement (CPU)](#image-docker-dentraînement-cpu)
@@ -83,7 +84,8 @@ modèle ONNX exporté, sans PyTorch.
 ├── dvc.yaml, dvc.lock      Pipeline DVC : stages et empreintes enregistrées
 ├── params.yaml             Paramètres du pipeline (modèle R1)
 ├── src/                    Pipeline ML : données, modèles, entraînement, évaluation, export ONNX
-│   └── pipeline/           Adaptateurs appelés par dvc.yaml
+│   ├── pipeline/           Adaptateurs appelés par dvc.yaml
+│   └── flows/              Flows Prefect : ingestion, pipeline, demandes de réentraînement
 ├── tests/                  Tests du pipeline ML (données synthétiques)
 ├── configs/                Configurations des expériences (R1–R4) et de l'évaluation finale
 ├── notebooks/              Entraînement sur Google Colab
@@ -245,6 +247,55 @@ Détails : [`docs/01_pipeline_ml_bout_en_bout.md`](docs/01_pipeline_ml_bout_en_b
 
 ---
 
+## Orchestration (Prefect)
+
+Trois flows (`src/flows/`) planifient les scripts existants, sans les réécrire :
+
+| Flow | Planification (UTC) | Rôle |
+|---|---|---|
+| `ingestion` | chaque jour, 2 h | Contrôle les nouveaux lots (sources, paires image / masque, palette, dimensions, doublons exacts avec les trois splits), puis accepte ou refuse chaque lot |
+| `pipeline` | lundi, 3 h | Vérifie que `train` et `prepare` sont gelés et que le checkpoint est intact ; relance `evaluate` et `export_onnx` **seulement** si DVC les signale comme périmés |
+| `retraining` | le 1er du mois, 4 h | Si de nouveaux lots sont acceptés, écrit une **demande** de réentraînement et attend une décision |
+
+**Installation et lancement** (PowerShell, environnement virtuel activé) :
+
+```powershell
+pip install -r requirements-orchestration.txt -c requirements.lock.txt
+
+# Terminal 1 : serveur et interface, http://127.0.0.1:4200
+$env:DO_NOT_TRACK = "1"; $env:PREFECT_SERVER_ANALYTICS_ENABLED = "false"
+prefect server start
+
+# Terminal 2 : planification des trois flows (à laisser ouvert)
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
+python -m src.flows.serve
+```
+
+Chaque flow peut aussi être lancé seul, sans serveur : `python -m src.flows.ingestion`,
+`python -m src.flows.pipeline --check-only` (ne relance rien), `python -m src.flows.retraining`.
+
+**Déposer un lot** : copier les fichiers dans `orchestration/incoming/<lot>/<source>/images` et `masks`
+(même format que le jeu d'origine), puis créer un fichier vide `READY` dans `<lot>/`. Toutes les sorties
+des flows vont dans `orchestration/`, ignoré par Git. Seule exception : un stage DVC périmé met à jour
+ses propres sorties (`models/pipeline/model.onnx`, `reports/pipeline/`, `dvc.lock`). `data/` n'est jamais
+modifié.
+
+**Réentraînement : jamais automatique.** Un entraînement exige à la fois `ALLOW_TRAINING=1` et
+l'identifiant exact de la demande, saisi par une personne (`python -m src.flows.retraining --approve <id>`),
+ainsi qu'un GPU. La planification ne transmet jamais d'identifiant : elle ne peut pas entraîner, même avec
+`ALLOW_TRAINING=1`. Le modèle candidat serait isolé dans `orchestration/candidates/<id>/`, avec sa propre
+base MLflow, sans toucher à R1–R4 et sans promotion automatique.
+
+**Erreurs** : nouvelles tentatives pour les accès aux fichiers et le verrou DVC, délai maximal avec arrêt
+des sous-processus, aucun autre stage lancé après un échec, un lot en erreur n'empêche pas les autres
+d'être contrôlés. Chaque échec est visible dans l'interface et enregistré dans `orchestration/failures/`.
+
+**Limites** : la planification ne tourne que si les deux terminaux restent ouverts. Les quasi-doublons
+(image recadrée ou recompressée) ne sont pas détectés à l'ingestion. Le réentraînement réel n'a pas été
+exécuté : son parcours est testé avec des doublures sans apprentissage.
+
+---
+
 ## Démarrage local
 
 ### API
@@ -357,7 +408,8 @@ testés.
 python -m black --check src tests backend
 python -m flake8 src tests backend
 python -m pytest backend/tests -q
-python -m pytest -q -rs                           # pipeline ML (tests/) : données synthétiques, sans entraînement
+python -m pytest -q -rs                           # pipeline ML et flows (tests/) : sans entraînement
+                                                  # (requirements-orchestration.txt requis)
 
 # Frontend
 cd frontend/smartmunicipality-ai-redesign
@@ -397,7 +449,7 @@ aucune publication d'image et aucun déploiement.
 
 | Job | Contrôles |
 |---|---|
-| `ml` | Black, Flake8, Pytest du pipeline sur données synthétiques (CPU), **sans aucun entraînement** : doublures sans apprentissage ; les 2 tests qui entraînent réellement un modèle synthétique sont toujours ignorés en CI |
+| `ml` | Black, Flake8, Pytest du pipeline et des flows Prefect sur données synthétiques (CPU), **sans aucun entraînement** : doublures sans apprentissage ; les 2 tests qui entraînent réellement un modèle synthétique sont toujours ignorés en CI |
 | `backend` | Black, Flake8 (y compris `.github/scripts`), Pytest de l'API (bases temporaires) |
 | `frontend` | `npm ci`, version de Next.js installée = déclarée, ESLint, TypeScript, Vitest, build Next.js |
 | `docker` | Vérification des Dockerfiles, build des images de l'API et du frontend, Next.js de l'image = déclaré, utilisateur non root et healthcheck, test de fumée sur un réseau Docker éphémère (relais `/api/backend`, 401 sans jeton, 413 au-delà de la limite) ; build et contrôle de l'image d'entraînement CPU (versions, `pip check`, refus d'entraîner) |

@@ -1,0 +1,4 @@
+# Orchestration (src/flows/) : séparée de requirements.txt, inutile à l'API et à l'entraînement.
+# Installation, sans changer les versions du projet :
+#   pip install -r requirements-orchestration.txt -c requirements.lock.txt
+prefect==3.9.8
