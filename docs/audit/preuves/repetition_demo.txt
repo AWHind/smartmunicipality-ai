@@ -1,0 +1,83 @@
+=== [0s] 2 ingestion
+11:32:18.840 | INFO    | Task run 'unused_batches-167' - Finished in state Completed()
+11:32:18.850 | INFO    | Task run 'write_request-791' - Finished in state Completed()
+11:32:18.851 | WARNING | Flow run 'maize-ringtail' - Aucun entraînement : demande 5312dd95c25d en attente d'une autorisation explicite
+11:32:18.883 | INFO    | Flow run 'maize-ringtail' - Finished in state AttenteAutorisation("demande 5312dd95c25d en attente d'une autorisation explicite", type=COMPLETED)
+11:32:18.884 | INFO    | Flow run 'furious-chihuahua' - Nouvelles données. Réentraînement : AttenteAutorisation
+11:32:18.895 | INFO    | Flow run 'furious-chihuahua' - Finished in state Completed()
+    code 0, 5 s
+=== [5s] 3 dvc status
+WARNING: stage: 'prepare' is frozen. Its dependencies are not going to be shown in the status output.
+WARNING: stage: 'train' is frozen. Its dependencies are not going to be shown in the status output.
+Data and pipelines are up to date.
+    code 0, 4 s
+=== [9s] 3 dvc repro --dry
+'data.dvc' didn't change, skipping
+WARNING: stage: 'prepare' is frozen. Its dependencies are not going to be reproduced.
+Stage 'prepare' didn't change, skipping
+WARNING: stage: 'train' is frozen. Its dependencies are not going to be reproduced.
+Stage 'train' didn't change, skipping
+Stage 'evaluate' didn't change, skipping
+Stage 'export_onnx' didn't change, skipping
+Data and pipelines are up to date.
+    code 0, 3 s
+=== [12s] 4 promote status
+2026/12/14 11:32:29 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at $HOME\Desktop\projet deep\.venv\Lib\site-packages\mlflow\assistant\skills\mlflow-trace-instrumentation\SKILL.md before writing any tracing code; it ships
+SmartMunicipality-R1-ONNX-FP32
+candidate : v1
+production : v1
+staging : v1
+    code 0, 5 s
+=== [17s] 4 MLflow UI
+200
+    code 0, 0 s
+=== [17s] 5 app, swagger
+200 200 
+    code 0, 0 s
+=== [17s] 5 predict sans jeton
+{"code":"UNAUTHORIZED","message":"Authentification requise.","detail":{"reason":"missing"}}
+    code 0, 0 s
+=== [17s] 6 deploiements Prefect
+4
+    code 0, 0 s
+=== [17s] 7 cibles Prometheus
+[('drift', 'up'), ('smartmunicipality-api', 'up')]
+8 regles
+    code 0, 0 s
+=== [18s] 7 Grafana
+{
+  "database": "ok",
+  "version": "13.0.15",
+  "commit": "6a3c6f6d97ba29ee024ce71407a8ebb4284a3cb8"
+}
+    code 0, 0 s
+=== [18s] 8 drift (exemple)
+11:32:54.148 | INFO    | Flow run 'expert-crane' - Beginning subflow run 'expert-crane' for flow 'retraining'
+11:32:54.149 | INFO    | Flow run 'expert-crane' - View at http://127.0.0.1:4200/runs/flow-run/c2fba4d7-55ed-45e4-8147-070ac000859a
+11:32:54.240 | INFO    | Task run 'check_protections-23a' - Finished in state Completed()
+11:32:54.247 | INFO    | Task run 'unused_batches-675' - Finished in state Completed()
+11:32:54.257 | INFO    | Task run 'write_request-aef' - Finished in state Completed()
+11:32:54.258 | WARNING | Flow run 'expert-crane' - Aucun entraînement : demande 5312dd95c25d en attente d'une autorisation explicite
+11:32:54.288 | INFO    | Flow run 'expert-crane' - Finished in state AttenteAutorisation("demande 5312dd95c25d en attente d'une autorisation explicite", type=COMPLETED)
+11:32:54.288 | WARNING | Flow run 'eager-serpent' - Drift détecté. Réentraînement : AttenteAutorisation
+11:32:54.318 | INFO    | Flow run 'eager-serpent' - Finished in state Completed()
+    code 0, 22 s
+=== [45s] alerte : "alertname":"DriftDetecte" "state":"firing" 
+=== [45s] 9 staging status
+  {
+    "tag": "1ad86c8",
+    "model": "R1-fp32-125c50ee",
+    "date": "2026-12-14T09:07:15+00:00"
+  }
+]
+    code 0, 1 s
+TOTAL commandes 46 s
+=== [46s] remise en etat : drift reel
+11:33:04.487 | INFO    | Task run 'collect_log-a90' - Finished in state Completed()
+11:33:04.516 | INFO    | Task run 'compare-f38' - Finished in state Completed()
+11:33:04.516 | INFO    | Flow run 'crouching-sunfish' - Drift : {'data_drift': 'insufficient_data', 'prediction_drift': 'insufficient_data'}
+11:33:04.562 | INFO    | Task run 'publish-15b' - Finished in state Completed()
+11:33:04.584 | INFO    | Flow run 'crouching-sunfish' - Finished in state Completed()
+11:33:04.887 | WARNING | EventsWorker - Still processing items: 10 items remaining...
+    code 0, 5 s
+alertes apres : {"status":"success","data":{"alerts":[]}}

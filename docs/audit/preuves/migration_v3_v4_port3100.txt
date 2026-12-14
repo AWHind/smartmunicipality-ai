@@ -1,0 +1,14 @@
+# Pile de test smartmunicipality-test (3100/8100), 14/12/2026. API arretee pendant la migration.
+# Essai prealable sur une copie : toutes les lignes existantes identiques, integrity_check ok.
+$ python -m backend.app.migrate apply
+base : sqlite:////data/smartmunicipality.db ; version 3
+sauvegarde verifiee : /data/smartmunicipality.db.pre-migrate-v3-20261214T102714Z.bak
+migration 3 -> 4 appliquee (teams, inspection_assignments) ; lignes : {'images': 8, 'model_versions': 1, 'inspections': 9, 'regions': 113, 'class_stats': 27, 'status_history': 0}
+# Apres redemarrage : persistence enabled, schema_version 4, teams true.
+# Empreintes du contenu, avant -> apres :
+images 8 39238e77a519 -> 39238e77a519
+inspections 9 9ead6dfc728d -> 9ead6dfc728d
+regions 113 b960520079fb -> b960520079fb
+class_stats 27 85a45db5168c -> 85a45db5168c
+inspection_locations 3 42c8a3f00b52 -> 42c8a3f00b52
+teams 0 (nouvelle table)

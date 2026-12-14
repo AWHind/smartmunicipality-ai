@@ -1,0 +1,39 @@
+# Clone neuf du commit 1ad86c8, 14/12/2026. Fichiers recuperes depuis une copie du cache DVC local.
+# dvc repro --force --single-item evaluate export_onnx   (rapports supprimes avant ; aucun entrainement)
+      "real_output_shape": [
+        2,
+        3,
+        512,
+        512
+      ],
+      "matches_declared": true,
+      "bit_identical_to_original": true
+    }
+  },
+  "validation_aggregate": {
+    "max_abs_logit_diff": 9.584426879882812e-05,
+    "mean_abs_logit_diff": 1.1725679485152796e-06,
+    "cosine_similarity_min": 0.9999999999998866,
+    "pixel_agreement_min": 1.0,
+    "n_pixels_different_total": 0
+  },
+  "verdict": {
+    "structure_identical_except_output": true,
+    "nodes_identical": true,
+    "initializers_identical": true,
+    "checker_full_check": true,
+    "declared_shapes_coherent": true,
+    "outputs_bit_identical_to_original": true,
+    "parity_validation_pass": true,
+    "overall": true
+  }
+}
+models\pipeline\model.onnx (SHA256 125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7) : parité conforme
+Use `dvc push` to send your updates to remote storage.
+duree 524 s
+warning: in the working copy of 'dvc.lock', CRLF will be replaced by LF the next time Git touches it
+metrics identiques
+parite identique
+125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7 *models/pipeline/model.onnx
+
+[exited with code 0]

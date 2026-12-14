@@ -1,0 +1,8 @@
+# 14/12/2026, python -m pytest backend/tests -q  (vrai modele R1, poste local)
+latence /predict R1 (mediane de 10, 1280x960) : 535 ms
+254 passed in 189.90s (0:03:09)
+# Test du CORS avant correction de backend/app/main.py:357 :
+FAILED backend/tests/test_teams.py::test_cors_allows_every_method_the_frontend_calls
+1 failed, 11 passed in 9.35s
+# Apres correction :
+12 passed in 7.70s
