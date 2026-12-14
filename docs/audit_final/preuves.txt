@@ -1,0 +1,43 @@
+AUDIT FINAL - releves du 14/12/2026, lecture seule
+
+[GHCR, docker buildx imagetools inspect]
+backend:21f780550f0518e33e9c5b90ce6e3ad7be14189d et backend:v1.3.0-21f7805
+  sha256:dbf378720d755cb2b6de50f5f187722b1d64dea0643e0946e3046150a1173304
+frontend:21f780550f0518e33e9c5b90ce6e3ad7be14189d et frontend:v1.3.0-21f7805
+  sha256:f6c0030001e3b4b19321dee158d7d23939b2d026ce7864ddd2399abe97276a85
+model:125c50eeb2cf
+  sha256:4cb2593baf63ff7bf38564002defb15d7f2ef05eb645a4ae57e713e73b76c688
+Aucune image pour les commits 02b33c8 et de28e9b.
+Acces anonyme aux trois paquets : UNAUTHORIZED.
+
+[Images publiees, telechargees par empreinte et demarrees sur le PC, avant l'audit]
+docker_smoke.py --expect-model loaded : 14/14 controles reussis, code 0
+label revision des deux images : 21f780550f0518e33e9c5b90ce6e3ad7be14189d
+modele dans l'image backend : SHA-256 125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7
+
+[Modeles, SHA-256]
+R1 best.pt    55ee7570aac501e74b5f4d916e66cdb94ac733af801196d541ba54d5dd1c6957  (= params.yaml)
+R2 best.pt    f0d7b4a1c420bfbc55cadd24abc1125d213e056ece6ebb007e2d240540e45dba
+R3 best.pt    6b0ef74e9262a7e573b81f235c9c16fe1214273dcf1e99899a22336c281cf8c7
+R4 best.pt    8f0136bf2e935e9a42b35f050fe4b6067c83a636a488b0746e3937ccec9d4f52
+R1 ONNX servi 125c50eeb2cf9bc528a2d4f633f32077ce0c62e093db96321fabc431a5561de7  (= backend/app/config.py)
+MD5 des quatre best.pt et des deux ONNX suivis : identiques a DVC.
+Donnees : 13024 fichiers attendus par data.dvc, 13024 presents (presence verifiee, contenu non recalcule).
+
+[MLflow, base ouverte en lecture seule]
+6 experiences ; 12 runs : 11 FINISHED, 1 KILLED
+SmartMunicipality-R1-ONNX-FP32 v1 : candidate, staging, production
+
+[Staging local]
+/health (8200) : ok, modele R1-fp32-125c50ee charge, schema 4 ; POST /predict sans jeton : 401
+Prometheus : cibles drift et smartmunicipality-api up ; 8 regles evaluees sans erreur, aucune alerte active
+Grafana 13.0.15 : base ok. Prefect (4200) : ne repond pas, serveur eteint
+Aucun conteneur de production. Deploiements staging enregistres : 03ae31f puis 1ad86c8
+
+[Git]
+main distant 693cbef ; finalisation/smartmunicipality-ai 1ad86c8 (+9) ; cd/ghcr-production 21f7805 (+5)
+29 commits, 1 auteur, 0 fusion
+
+[Non verifie pendant l'audit]
+Pages GitHub Actions (depot prive) ; CI sur 21f7805 ; remote DVC ; contenu des donnees.
+Aucune suite de tests relancee : resultats repris des executions du 14/12/2026 (docs/audit/preuves/ et docs/06_deploiement.md).
