@@ -14,3 +14,5 @@ psycopg[binary]==3.3.9
 # Authentification (P2) : vérification des JWT Supabase par JWKS (ES256/RS256).
 PyJWT[crypto]==2.15.1
 cryptography==50.0.2
+# Métriques (lot 9A) : port interne séparé, désactivé par défaut (app/monitoring.py).
+prometheus-client==0.26.0

@@ -479,6 +479,9 @@ dont les identifiants sont fournis par des *secrets* GitHub (jamais dans le YAML
 - Le frontend n'utilise que la clé Supabase *publishable* ; aucune clé *service role* n'est requise.
 - En production (`APP_ENV=production`), l'API refuse de démarrer si l'authentification n'est pas
   configurée, si l'inférence est publique ou si CORS autorise `*`.
+- Journaux JSON de l'API sans image, nom de fichier, position, identité, adresse IP ni jeton ; métriques
+  Prometheus désactivées par défaut et servies sur un port interne séparé (`METRICS_PORT`), jamais par
+  l'API. Détails : [`backend/README.md`](backend/README.md#journaux-et-métriques-appmonitoringpy).
 - Les positions GPS ne sont jamais estimées : elles proviennent uniquement de l'EXIF, sur demande.
 
 ---

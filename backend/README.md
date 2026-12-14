@@ -58,7 +58,9 @@ Swagger : http://127.0.0.1:8000/docs
 | `PUBLIC_PREDICT` | `true` hors production, `false` en production | `false` : `/predict` et `/predict/visualize` exigent un jeton (le frontend l'envoie toujours) |
 | `DATABASE_URL` | — | URL SQLAlchemy. **Avec `STORAGE_DIR`, active la persistance** |
 | `STORAGE_DIR` | — | Dossier des images et masques (créé au démarrage) |
-| `DB_ECHO` | `0` | `1` : journalise le SQL |
+| `DB_ECHO` | `0` | `1` : journalise le SQL **avec ses valeurs** (noms de fichiers, positions…) : développement uniquement |
+| `METRICS_PORT` | — | Port interne des métriques Prometheus. Vide ou `0` : désactivé |
+| `METRICS_HOST` | `127.0.0.1` | Adresse d'écoute des métriques |
 | `AUTH_MODE` | `supabase` | `supabase` : jeton obligatoire sur `/inspections` ; `local` : aucun jeton, propriétaire fixe `local` (développement/démo, à ne pas exposer). Toute autre valeur = `supabase` |
 | `SUPABASE_URL` | — | `https://<ref>.supabase.co` (même valeur que `NEXT_PUBLIC_SUPABASE_URL` du frontend). Obligatoire en mode `supabase` |
 | `SUPABASE_JWT_AUDIENCE` | `authenticated` | Audience attendue (`aud`) |
@@ -113,6 +115,44 @@ contenu, est partagé dans le stockage ; le nom de fichier est enregistré par i
 
 Toutes ces routes exigent l'authentification et ne portent que sur les inspections de l'appelant
 (requêtes SQL agrégées, sans requête par ligne).
+
+## Journaux et métriques (`app/monitoring.py`)
+
+**Journaux** : une ligne JSON par événement sur la sortie standard, avec `timestamp` (UTC), `level`,
+`event` et `request_id` (identifiant aléatoire propre à la requête).
+
+| Événement | Contenu |
+|---|---|
+| `prediction` | version du modèle, dimensions, luminosité et contraste moyens, temps par étape, puis par classe : part de pixels, confiance moyenne, nombre de zones |
+| `error` (statut ≥ 400) | méthode, **modèle** de route, statut, code d'erreur, durée, type de l'exception éventuelle |
+| `metrics_server_started`, `metrics_server_failed`, `monitoring_failed` | état de la surveillance |
+
+Jamais écrits : image, nom de fichier, position GPS, identité, adresse IP, jeton, URL réelle, message
+d'exception. Pour cette raison, le journal d'accès d'Uvicorn (IP et URL, dont `?q=<nom de fichier>`) est
+coupé, et ses traces d'erreur ne gardent que le type et les lignes de code. Exception : `DB_ECHO=1`.
+
+**Métriques** : désactivées par défaut, servies sur un **port séparé** et jamais par l'API, dont le
+frontend relaie toutes les routes. Ne pas publier ce port à l'extérieur : il n'a pas d'authentification.
+
+```powershell
+$env:METRICS_PORT = "9100"
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+# puis http://127.0.0.1:9100/metrics
+```
+
+| Métrique | Étiquettes |
+|---|---|
+| `sm_http_requests_total` | `method`, `route`, `status` |
+| `sm_http_request_duration_seconds` (histogramme) | `method`, `route` |
+| `sm_errors_total` | `code` |
+| `sm_predictions_total` | `model_version` |
+| `sm_prediction_duration_seconds` (histogramme) | `stage` : `decode`, `preprocess`, `inference`, `postprocess`, `total` |
+| `sm_detected_regions_total`, `sm_images_with_class_total` | `class_name` (`crack`, `pothole`) |
+| `sm_class_pixel_ratio`, `sm_region_confidence` (histogrammes) | `class_name` |
+| `sm_model_loaded` | — |
+
+Les compteurs repartent de zéro au redémarrage. Ils supposent un seul processus Uvicorn
+(`--workers 1`, comme dans l'image Docker).
 
 ## Migration de base (P1 → P2 → P3 → v4)
 
@@ -198,14 +238,15 @@ Erreurs : corps `{code, message, detail}` — `TASK_NOT_SUPPORTED`, `INVALID_IMA
 ## Tests
 
 ```bash
-python -X utf8 -m pytest backend/tests -v          # 219 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées)
+python -X utf8 -m pytest backend/tests -v          # 236 tests (T1, T2, P1–P3, sécurité, GPS, sévérité, équipes, images annotées, surveillance)
 python -m black --check backend && python -m flake8 backend
 ```
 
 Les tests P1/P2 utilisent une base SQLite et un stockage temporaires ; les jetons des tests P2 sont
 signés par une clé EC P-256 générée pour l'occasion (aucune donnée d'authentification réelle).
-Les tests sur modèle réel n'utilisent que des images du split **validation** et sont ignorés si le
-modèle est absent.
+Les tests sur modèle réel n'utilisent que des images du split **validation** (ou une image synthétique
+pour la latence) et sont ignorés si le modèle est absent. La latence a un plafond large (3 s en médiane
+pour `/predict` sur CPU) : elle détecte une régression, ce n'est pas un benchmark.
 
 ## Limitations connues
 

@@ -17,6 +17,7 @@ Variables d'environnement propres à l'API (celles du moteur : voir ``config.py`
   MAX_UPLOAD_MB   taille maximale d'un fichier envoyé (défaut 15)
   CORS_ORIGINS    origines autorisées, séparées par des virgules (défaut http://localhost:3000)
   MODEL_NAME      nom du modèle exposé (défaut smartmunicipality-roads)
+  METRICS_PORT    port interne des métriques, hors de l'API (défaut : désactivé ; monitoring.py)
 
 Le moteur (``inference.py``) est réutilisé tel quel ; ce module ne fait que valider les
 entrées, appeler le moteur hors de la boucle asynchrone et mettre en forme les réponses.
@@ -58,6 +59,7 @@ from .inspections import (
     locations_enabled,
     teams_enabled,
 )
+from .monitoring import Monitoring, MonitoringMiddleware
 from .security import security_settings_from_env, validate_security
 from .teams import build_teams_router
 from .schemas import (
@@ -286,6 +288,7 @@ def create_app(
     auth = auth or Authenticator(auth_settings_from_env())
     validate_security(security, auth.settings)
     origins = list(security.cors_origins)
+    monitoring = Monitoring()
     model_name = os.environ.get("MODEL_NAME", "smartmunicipality-roads")
 
     @asynccontextmanager
@@ -307,7 +310,12 @@ def create_app(
                 app.state.persistence_error = f"{type(e).__name__}: {e}"
         elif app.state.persistence is not None:
             await run_in_threadpool(app.state.persistence.init)
+        monitoring.model_loaded.set_function(
+            lambda: bool(getattr(app.state.engine, "is_loaded", False))
+        )
+        monitoring.start_server()
         yield
+        monitoring.stop_server()
         if app.state.persistence is not None:
             app.state.persistence.dispose()
 
@@ -332,6 +340,7 @@ def create_app(
     app.state.persistence_error = None
     app.state.auth = auth
     app.state.security = security
+    app.state.monitoring = monitoring
     current_principal = principal_dependency(APIError)
 
     async def predict_access(
@@ -356,9 +365,12 @@ def create_app(
             "X-Image-Height",
         ],
     )
+    # ajouté en dernier, donc le plus externe : compte aussi les réponses du CORS
+    app.add_middleware(MonitoringMiddleware, monitoring=monitoring)
 
     @app.exception_handler(APIError)
     async def _api_error(request: Request, exc: APIError):
+        request.state.error_code = exc.code
         return JSONResponse(
             status_code=exc.status_code,
             content=_error_body(exc.code, exc.message, exc.detail),
@@ -367,6 +379,7 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError):
+        request.state.error_code = "VALIDATION_ERROR"
         return JSONResponse(
             status_code=422,
             content=_error_body(
@@ -389,7 +402,7 @@ def create_app(
         _require_loaded(eng)
         data = await _read_upload(file, limit)
         try:
-            return await run_in_threadpool(_infer, eng, data)
+            pred = await run_in_threadpool(_infer, eng, data)
         except InvalidImageError as e:
             raise APIError(400, "INVALID_IMAGE", "Image invalide.", {"reason": str(e)})
         except ModelNotLoadedError as e:
@@ -399,6 +412,8 @@ def create_app(
                 "Le modèle n'est pas disponible.",
                 {"reason": str(e)},
             )
+        monitoring.prediction(pred.rgb, pred.result, _model_version(pred.result.model))
+        return pred
 
     @app.get("/health", response_model=HealthResponse, tags=["système"])
     async def health():
