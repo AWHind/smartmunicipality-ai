@@ -234,18 +234,19 @@ Contenu lu dans une copie de la base le 14/12/2026 (12 runs) :
 `evaluate` et `export_onnx` n'écrivent **rien** dans MLflow : leurs résultats sont dans
 `reports/pipeline/`. Seul le stage `train`, gelé, créerait un nouveau run s'il était un jour autorisé.
 
-### Model Registry (état décrit par le rapport T3, 25/11/2026)
+### Model Registry (état du 14/12/2026)
 
 | Modèle enregistré | Version | Alias | Contenu |
 |---|---|---|---|
 | `smartmunicipality-roads` | v1 | `candidate` | modèle PyTorch R1 |
-| `SmartMunicipality-R1-ONNX-FP32` | v1 | `candidate`, `staging` | ONNX FP32 (SHA `125c50ee…`) |
+| `SmartMunicipality-R1-ONNX-FP32` | v1 | `candidate`, `staging`, `production` | ONNX FP32 (SHA `125c50ee…`) |
 | `SmartMunicipality-R1-ONNX-INT8` | v1 | `candidate` | ONNX INT8 (SHA `a743fe62…`) |
 
 - Le cycle de vie utilise des **alias** (les *stages* Staging / Production sont dépréciés depuis
   MLflow 2.9) : `candidate` = enregistré et vérifié ; `staging` = validé pour l'API ;
   `production` = sur décision explicite uniquement.
-- **`production` n'est posé sur aucun modèle.** [`src/models/promote.py`](../src/models/promote.py) contrôle,
+- **`production` est posé sur R1 FP32 (v1) depuis le 14/12/2026**, après contrôle du SHA-256. C'est le seul
+  changement depuis le rapport T3 (25/11/2026). [`src/models/promote.py`](../src/models/promote.py) contrôle,
   pose et retire cet alias ; il n'écrit rien sans `--apply` (voir [08](08_reentrainement.md)).
 - Le SHA-256 est identique entre le fichier du dépôt, la copie stockée par MLflow et le fichier
   téléchargé depuis le Registry (contrôle `verify` du script).
@@ -257,10 +258,10 @@ Contenu lu dans une copie de la base le 14/12/2026 (12 runs) :
 ### Ouvrir l'interface MLflow
 
 ```powershell
-.\.venv\Scripts\python.exe -m mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --host 127.0.0.1 --port 5000
+.\.venv\Scripts\python.exe -m mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --host 127.0.0.1 --port 5001
 ```
 
-Puis http://127.0.0.1:5000. Sur un poste Windows où le registre associe `.js` à `text/plain`,
+Puis http://127.0.0.1:5001 (le port 5000 est celui du registre Docker local). Sur un poste Windows où le registre associe `.js` à `text/plain`,
 l'interface reste blanche tant que le type MIME n'est pas corrigé dans l'environnement Python.
 
 ## 4. Répartition des rôles

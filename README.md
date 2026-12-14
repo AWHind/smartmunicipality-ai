@@ -412,8 +412,8 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build
 ```
 
 Grafana : <http://127.0.0.1:3001> ; Prometheus : <http://127.0.0.1:9090/alerts>. Huit alertes couvrent l'API, le
-modèle, la latence et le drift. **Essayée sur une pile isolée, la surveillance n'est pas encore active sur
-l'application en service** ([état réel](docs/07_monitoring.md#état-réel-14122026)). Mesures, seuils, essais et limites : [`docs/07_monitoring.md`](docs/07_monitoring.md).
+modèle, la latence et le drift. **La surveillance est active sur la pile staging locale, pas sur l'application du
+port 3000** ([état réel](docs/07_monitoring.md#état-réel-14122026)). Mesures, seuils, essais et limites : [`docs/07_monitoring.md`](docs/07_monitoring.md).
 
 ---
 
@@ -509,11 +509,11 @@ Chaque job de tests publie un résumé (réussis, échoués, ignorés et leur ra
 
 **Déploiement continu** : [`cd.yml`](.github/workflows/cd.yml) construit et publie les images, puis déploie en
 staging et en production (après approbation). Il est **désactivé** tant que la variable `CD_ENABLED` ne vaut pas
-`true`, et n'a pas encore été exécuté sur GitHub. Mise en service :
+`true`, et n'a pas encore été exécuté sur GitHub ; les mêmes étapes ont été essayées en local. Mise en service :
 [`docs/06_deploiement.md`](docs/06_deploiement.md#automatisation-github-actions).
 
-Résultats des jobs rejoués en local, et ce qui reste à voir sur GitHub :
-[`docs/06_deploiement.md`](docs/06_deploiement.md#ci--ce-qui-a-été-rejoué-en-local-14122026).
+Résultats des jobs sur GitHub et en local :
+[`docs/06_deploiement.md`](docs/06_deploiement.md#ci--résultats-du-14122026).
 
 **Limites liées aux artefacts DVC** : le modèle ONNX et les données sont versionnés par DVC sur des
 remotes privés, inaccessibles depuis GitHub Actions. En conséquence :
@@ -547,6 +547,7 @@ dont les identifiants sont fournis par des *secrets* GitHub (jamais dans le YAML
 - La sévérité suggérée est une règle à seuils fixes, non calibrée sur des données terrain.
 - Pas de validation croisée : les splits publiés avec le jeu de données sont fixes
   ([justification](docs/03_experiences_R1_R4.md#validation-croisée)).
+- Le déploiement automatique et la publication sur GHCR n'ont pas été exécutés ; le staging est local.
 - Les alertes s'affichent dans Prometheus et Grafana, sans envoi d'e-mail ni de message.
 - Le drift n'a été essayé que sur des images de validation, pas sur de vraies photos de production.
 - La détection de déchets n'est pas disponible (aucun modèle servi).

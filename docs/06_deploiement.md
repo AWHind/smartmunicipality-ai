@@ -58,6 +58,9 @@ docker build -t $REGISTRY/smartmunicipality-frontend:$TAG \
 docker push $REGISTRY/smartmunicipality-backend:$TAG && docker push $REGISTRY/smartmunicipality-frontend:$TAG
 ```
 
+> Écrire les deux valeurs Supabase **sans guillemets** : Compose retire ceux d'un fichier `.env`, pas `--build-arg`.
+> Avec eux, le frontend ne devient pas sain (« Invalid supabaseUrl ») et la version est refusée.
+
 **5. Déployer en staging, vérifier, puis en production**
 
 ```bash
@@ -111,7 +114,22 @@ Un runner auto-hébergé est nécessaire : le modèle est sur un remote DVC priv
 n'atteignent pas. Sur un dépôt privé gratuit, l'approbation obligatoire peut demander une offre payante ; à
 défaut, lancer la production à la main avec `deploy.py`.
 
-### CI : ce qui a été rejoué en local (14/12/2026)
+### CI : résultats du 14/12/2026
+
+**Sur GitHub** : [exécution 49244992894](https://github.com/AWHind/smartmunicipality-ai/actions/runs/49244992894),
+commit `03ae31f`, branche `finalisation/smartmunicipality-ai` : **7 jobs réussis sur 7**.
+
+| Job | Réussis | Ignorés, et pourquoi |
+|---|---|---|
+| `ml` | 123 | 4 : PyJWT absent, checkpoint absent, 2 entraînements réels toujours exclus |
+| `backend` | 243 | 10 : modèle et données absents de GitHub |
+| `frontend` | 144, build compris | 5 |
+| `docker` | 14 contrôles sur 14, avec un modèle **factice** | — |
+| `compose` | invariants, 8 règles d'alerte | — |
+
+L'inférence réelle n'est donc **pas** testée sur GitHub. Elle l'est en local : 253 tests de l'API sur 253.
+
+**Rejoué en local** avant le push :
 
 | Job | Rejoué | Résultat |
 |---|---|---|
@@ -121,10 +139,20 @@ défaut, lancer la production à la main avec `deploy.py`.
 | `compose` | poste Windows, `promtool` en conteneur | invariants respectés, 8 alertes valides |
 | `docker` | test de fumée seulement, images déjà construites et vrai modèle R1 | 14 contrôles sur 14 |
 
-Syntaxe des deux workflows vérifiée avec `actionlint`. **Aucune de ces vérifications ne remplace une exécution sur
-GitHub**, qui n'a pas encore eu lieu pour cette version.
+Syntaxe des deux workflows vérifiée avec `actionlint`.
 
 ## Essais locaux du 14/12/2026
+
+### Staging en place
+
+Pile `sm-staging`, images lues dans un registre local (`localhost:5000`), surveillance active. Aucune production.
+
+| Action | Résultat | Durée |
+|---|---|---|
+| `03ae31f` en staging | 5 conteneurs sains, contrôles réussis | — |
+| version volontairement cassée (modèle introuvable) | non saine : **`03ae31f` rétablie automatiquement**, code 1 | 2 min 21 |
+
+### Staging et production, piles temporaires
 
 Registre Docker local et piles `sm-staging` et `sm-production` réelles, supprimés ensuite. `v1` et `v2` ont le
 même contenu ; les versions cassées le sont volontairement.
@@ -141,5 +169,6 @@ même contenu ; les versions cassées le sont volontairement.
 | `rollback` en production | `v1` en service | 14 s |
 | Fichier témoin et inspection enregistrés sous `v1` | conservés après chaque retour arrière | — |
 
-> ⚠️ **Non testé** : le workflow `cd.yml` sur GitHub, une publication sur GHCR, un serveur distant, une vraie
-> connexion Supabase (un faux fournisseur local a signé les jetons).
+> ⚠️ **Non testé** : le workflow `cd.yml` sur GitHub (il n'est pas encore sur `main`, et `CD_ENABLED` n'est pas
+> défini), une publication sur GHCR, un serveur distant, une vraie connexion Supabase (un faux fournisseur local a
+> signé les jetons).

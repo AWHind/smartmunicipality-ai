@@ -12,17 +12,20 @@ flowchart LR
 
 ## État réel (14/12/2026)
 
-| Élément | Configuré | Validé | Essayé en local, pile isolée | Actif sur l'application |
-|---|---|---|---|---|
-| Journaux JSON et métriques de l'API | oui | tests de l'API | oui | **non** |
-| Prometheus, 8 alertes | oui | `promtool` | oui, 3 alertes provoquées | **non** |
-| Grafana, tableau de bord | oui | `check_monitoring.py` | oui | **non** |
-| Drift des données et des prédictions | oui | tests, 400 découpages | oui, images de validation | **non** |
+| Élément | Validé par | Staging local | Application du port 3000 |
+|---|---|---|---|
+| Journaux JSON et métriques de l'API | tests de l'API | **actif** | non |
+| Prometheus, 8 alertes | `promtool` | **actif** : 2 cibles lues, 8 règles saines | non |
+| Grafana, tableau de bord | `check_monitoring.py` | **actif** : 27 requêtes sur 27 renvoient des données | non |
+| Drift des données et des prédictions | tests, 400 découpages | **essayé**, images de validation | non |
 
-> ⚠️ **La surveillance n'est pas encore active sur l'application en service.** Son image date du 26/11/2026, avant
-> l'ajout de ce code : elle n'écrit aucun journal de prédiction et n'expose aucune métrique. Le flow `drift` planifié
-> n'a donc rien à lire. La commande ci-dessous l'active ; elle attend une décision, car elle recrée le conteneur de
-> l'API.
+> ⚠️ **Le staging est une pile locale, pas une production.** Son trafic vient d'images de validation envoyées par un
+> compte de test. L'application du port 3000 (`smartmunicipality`) n'est **pas** surveillée : son image date du
+> 26/11/2026, avant ce code. La commande ci-dessous l'activerait, en recréant le conteneur de l'API.
+
+Pour surveiller une pile staging, mettre `MONITORING=1` dans `deploy/.env.staging` (voir
+[06](06_deploiement.md#déployer-pas-à-pas)). Avec les ports utilisés ici : Grafana sur <http://127.0.0.1:3201>,
+Prometheus sur <http://127.0.0.1:9290/alerts>.
 
 ## Mise en service
 
@@ -43,7 +46,7 @@ en arrière : `docker compose -f docker-compose.yml up -d --remove-orphans`, san
 Cette commande recrée le conteneur de l'API (courte coupure) ; les données du volume `sm_data` restent. Les
 métriques ne sont jamais servies par l'API elle-même : `/metrics` y répond 404.
 
-![Tableau de bord Grafana pendant l'essai du 14/12/2026](images/grafana.png)
+![Tableau de bord Grafana du staging local, 14/12/2026](images/grafana.png)
 
 ## Ce qui est surveillé
 
@@ -93,7 +96,8 @@ faut au moins 50 prédictions. Les autres versions du modèle sont écartées de
 
 ```powershell
 $env:PUSHGATEWAY_URL = "127.0.0.1:9091"
-python -m src.flows.drift                 # journal du conteneur smartmunicipality-backend-1
+$env:API_CONTAINER = "sm-staging-backend-1"   # défaut : smartmunicipality-backend-1
+python -m src.flows.drift                 # journal de ce conteneur, 50 prédictions au minimum
 python -m src.flows.drift --log api.log   # journal enregistré
 # exemple fourni, images de validation dont la moitié assombries : monitoring/drift/exemple_journal.jsonl
 ```
@@ -159,9 +163,25 @@ Fausses alertes, sur 400 découpages aléatoires de la validation :
 | p95 estimé dans Grafana | environ 0,9 s | idem |
 | Mémoire de l'API | environ 540 Mo | idem |
 
-## Vérifications de l'essai du 14/12/2026
+## Vérifications du 14/12/2026
 
-Pile isolée (API, Prometheus, Pushgateway, Grafana), supprimée ensuite :
+**Staging local**, version `03ae31f`. Requêtes envoyées par le relais du frontend, jetons signés
+par un fournisseur d'identité de test :
+
+| Contrôle | Résultat |
+|---|---|
+| 120 images de validation, 4 fichiers invalides | 120 réponses 200, 4 réponses 400 ; mêmes nombres dans Prometheus |
+| Latence vue par le client | médiane 0,61 s, p95 1,01 s |
+| Sans jeton ; Grafana sans mot de passe | 401 ; 401 |
+| `/metrics` depuis l'extérieur | 404 |
+| Journaux JSON | 120 prédictions ; aucun nom de fichier, jeton ni position |
+| Drift sur ce journal | données et prédictions **stables** (écart maximal 0,097) |
+| Drift sur le journal d'exemple, 60 images assombries | données en **drift** ; alerte `DriftDetecte` déclenchée, puis éteinte après un contrôle normal |
+
+Le résultat « stable » était attendu : la référence vient des mêmes images de validation. Il prouve que la chaîne
+fonctionne, pas que le modèle est fiable sur de vraies photos.
+
+**Pile isolée**, essai précédent, supprimée ensuite :
 
 - 4 services sains, 2 cibles lues, 8 règles chargées ; Grafana refuse l'accès sans mot de passe ;
 - 120 prédictions réelles de R1 et 4 images invalides, comptées exactement ;

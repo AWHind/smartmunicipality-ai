@@ -68,15 +68,14 @@ python -m src.models.promote promote --version <n> --apply   # pose l'alias prod
 python -m src.models.promote rollback --apply                # rétablit la version précédente
 ```
 
-## Promouvoir R1 aujourd'hui
+## Promotion de R1 (14/12/2026)
 
-Tout est prêt ; il ne manque que la décision. Sauvegarder d'abord la base, puis :
+R1 porte l'alias `production` depuis le 14/12/2026. Avant la promotion, la base a été sauvegardée et le SHA-256
+`125c50ee…` comparé entre le registre, la copie de MLflow et le fichier servi : identique. Une ligne a été ajoutée à la
+base ; aucun alias existant ni artefact n'a changé.
 
 ```powershell
-Copy-Item mlflow/mlflow.db mlflow/backups/mlflow_avant_production.db
-python -m src.models.promote status                          # candidate : v1, staging : v1
-python -m src.models.promote promote --version 1             # « peut passer en production »
-python -m src.models.promote promote --version 1 --apply     # « v1 en production (précédente : none) »
+python -m src.models.promote status     # candidate : v1, production : v1, staging : v1
 ```
 
 C'est la première promotion : `rollback` refusera, faute de version précédente. Pour l'annuler, retirer l'alias :
@@ -85,8 +84,7 @@ C'est la première promotion : `rollback` refusera, faute de version précédent
 python -c "from mlflow import MlflowClient; MlflowClient('sqlite:///mlflow/mlflow.db').delete_registered_model_alias('SmartMunicipality-R1-ONNX-FP32', 'production')"
 ```
 
-Cet alias ne change rien à l'API, qui sert déjà ce fichier. Ces commandes ont été jouées sur une **copie** de la
-base le 14/12/2026 (option `--store`).
+Cet alias ne change rien à l'API, qui servait déjà ce fichier, et ne déclenche aucun déploiement.
 
 ## Ce qui est automatique, et ce qui ne l'est pas
 
@@ -101,7 +99,6 @@ base le 14/12/2026 (option `--store`).
 
 ## État actuel
 
-- R1 (ONNX FP32, v1) porte les alias `candidate` et `staging`. L'alias `production` n'est **pas** posé dans la
-  vraie base : c'est une décision à prendre. La promotion a été testée sur une copie.
+- R1 (ONNX FP32, v1) porte les alias `candidate`, `staging` et `production`.
 - Le parcours de réentraînement est testé avec des doublures, sans apprentissage. **Aucun réentraînement réel n'a
   été exécuté**, et les étapes 5 et 6 pour un nouveau modèle restent manuelles.

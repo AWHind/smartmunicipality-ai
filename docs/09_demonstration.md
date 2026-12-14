@@ -1,19 +1,17 @@
 # 09 — Démonstration de 10 minutes
 
-Scénario du Cahier des Charges : ingestion → entraînement → déploiement → prédiction → monitoring.
+Tout se joue sur la pile **staging locale** : aucune production, aucun entraînement.
 Support : [slides](presentation/SmartMunicipality-AI.pptx).
 
 ## Avant de commencer (la veille)
 
-| À préparer | Commande |
+| À préparer | Commande ou contrôle |
 |---|---|
-| `.env` avec `GRAFANA_ADMIN_PASSWORD` | voir [07](07_monitoring.md#mise-en-service) |
-| Application et surveillance | `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up --build -d` |
-| Registre, versions `v1` et `v2` publiées, `v1` en staging et en production | [06](06_deploiement.md#déployer-pas-à-pas) |
-| Un compte dans l'application, 3 ou 4 photos libres de droits | pas d'images du jeu de données (licence) |
-
-Pour que la démonstration et les piles staging / production cohabitent, garder pour `.env.production` d'autres
-ports que 3000 et 8000.
+| Staging en service, avec surveillance | `python deploy/deploy.py staging status`, puis <http://localhost:3200> ; sinon [06](06_deploiement.md#déployer-pas-à-pas) |
+| Deux versions saines dans l'historique | nécessaire au retour arrière de l'étape 9 |
+| Compte Supabase qui se connecte sur <http://localhost:3200> | **à essayer** : cette connexion n'a pas encore été validée |
+| Mot de passe Grafana (compte `admin`) | `GRAFANA_ADMIN_PASSWORD` dans `deploy/.env.staging` ; se connecter avant, ne pas l'afficher |
+| 3 ou 4 photos libres de droits | pas d'images du jeu de données (licence) |
 
 **Terminaux** (PowerShell, environnement activé) :
 
@@ -22,10 +20,11 @@ ports que 3000 et 8000.
 $env:DO_NOT_TRACK = "1"; $env:PREFECT_SERVER_ANALYTICS_ENABLED = "false"; prefect server start
 # 2. Planification
 $env:PREFECT_API_URL = "http://127.0.0.1:4200/api"; python -m src.flows.serve
-# 3. MLflow, http://127.0.0.1:5000
-python -m mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --host 127.0.0.1 --port 5000
+# 3. MLflow, http://127.0.0.1:5001 (5000 est pris par le registre Docker)
+python -m mlflow ui --backend-store-uri sqlite:///mlflow/mlflow.db --host 127.0.0.1 --port 5001
 # 4. Commandes de la démonstration
-$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"; $env:PUSHGATEWAY_URL = "127.0.0.1:9091"
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"; $env:PUSHGATEWAY_URL = "127.0.0.1:9291"
+$env:API_CONTAINER = "sm-staging-backend-1"
 $env:EVIDENTLY_PYTHON = ".venv-evidently\Scripts\python.exe"   # facultatif, voir 07
 ```
 
@@ -52,37 +51,50 @@ Image.fromarray(mask).save(lot / "crack500/masks/a.png")
 > Ne jamais approuver une demande née de ce lot : ses images sont du bruit. Après la présentation, retirer
 > `orchestration/incoming/<lot>`, `orchestration/processed/<lot>` et `orchestration/reports/ingestion/<lot>.json`.
 
-**Onglets** : application, Prefect, MLflow, Grafana, Prometheus (`/alerts`), GitHub Actions.
+**Onglets** : application (3200), Swagger (<http://127.0.0.1:8200/docs>), Prefect (4200), MLflow (5001), Grafana (3201),
+Prometheus (<http://127.0.0.1:9290/alerts>), GitHub Actions.
 
 ## Déroulé
 
 | Temps | Étape | À faire | À dire |
 |---|---|---|---|
-| 0:00 | **Ingestion** | Déposer le lot de démonstration, puis `python -m src.flows.ingestion`. Ouvrir le flow dans Prefect | Le lot est contrôlé : paires, couleurs, dimensions, doublons. Rien n'est écrit dans `data/` |
-| 2:00 | **Entraînement** | Montrer la demande `AttenteAutorisation`, les runs R1–R4 dans MLflow, puis `dvc status` et `dvc repro --dry` | La demande est automatique, l'entraînement attend une personne. R1 a été choisi sur la validation |
-| 4:00 | **Déploiement** | `python deploy/deploy.py staging deploy --tag v2`, la même commande en production, puis `python deploy/deploy.py production rollback` | Staging d'abord, obligatoirement. 15 secondes par étape |
-| 6:00 | **Prédiction** | Analyser une photo dans l'application, montrer Swagger (`/docs`) | Le même modèle, en ONNX, sur processeur : environ une demi-seconde |
-| 8:00 | **Monitoring** | Grafana, puis `python -m src.flows.drift --log monitoring/drift/exemple_journal.jsonl`, page Alerts de Prometheus, rapport Evidently | Pas d'image ni d'identité dans les journaux. Un drift crée une demande, pas un entraînement |
-| 9:30 | **Conclusion** | Dernière slide | Ce qui est démontré, les limites, les décisions à prendre |
+| 0:00 | **1. Architecture** | Slide « Une boucle complète » | De la donnée à la surveillance, avec une personne avant tout entraînement |
+| 1:00 | **2. Ingestion** | Déposer le lot, puis `python -m src.flows.ingestion` | Paires, couleurs, dimensions et doublons contrôlés. Rien n'est écrit dans `data/` |
+| 2:00 | **3. Pipeline** | `dvc status`, puis `dvc repro --dry` | Rien n'est relancé : tout est à jour, et l'entraînement est gelé |
+| 3:00 | **4. MLflow** | Runs R1–R4, puis le modèle R1 et ses alias | R1 a été choisi sur la validation. Il porte `production` : c'est le modèle servi |
+| 4:00 | **5. API et prédiction** | Analyser une photo dans l'application, montrer Swagger | Le même modèle, en ONNX, sur processeur. Sans jeton : 401 |
+| 5:30 | **6. Prefect** | Exécution de l'étape 2 et demande `AttenteAutorisation` | Quatre flows planifiés. La demande est automatique, l'entraînement attend une personne |
+| 6:15 | **7. Prometheus, Grafana** | Tableau de bord, puis page Alerts | Métriques réelles du staging, 8 alertes. Aucune image ni identité dans les journaux |
+| 7:30 | **8. Drift** | `python -m src.flows.drift --log monitoring/drift/exemple_journal.jsonl`, alerte, rapport Evidently | Images assombries exprès : c'est un test, pas un drift de production |
+| 8:30 | **9. CI/CD, staging** | Exécution verte sur GitHub Actions, puis `python deploy/deploy.py staging rollback` | CI réelle. CD prêt mais désactivé : ici, le même script, lancé à la main |
+| 9:30 | **10. Conclusion** | Dernière slide | Ce qui est démontré, les limites, les décisions à prendre |
+
+**Remettre en état ensuite** :
+
+```powershell
+python deploy/deploy.py staging deploy --tag <dernière version>   # après le retour arrière
+python -m src.flows.drift                                         # remplace le drift de test, éteint l'alerte
+```
 
 ## Résultats attendus
 
 | Étape | Ce qui doit s'afficher | Durée mesurée |
 |---|---|---|
-| Ingestion | `AttenteAutorisation("demande … en attente d'une autorisation explicite")` | 10 s |
-| Entraînement | « Stages à relancer : aucun », puis « Data and pipelines are up to date » | 22 s |
-| Déploiement | « v2 en service », deux fois, puis « retour à v1 » | environ 15 s par commande |
-| Prédiction | zones détectées ; sans jeton, réponse 401 | 0,5 à 0,8 s par image |
-| Monitoring | `data_drift : drift`, puis l'alerte `DriftDetecte` en rouge | 45 s |
+| 2. Ingestion | `AttenteAutorisation("demande … en attente d'une autorisation explicite")` | 10 s |
+| 3. Pipeline | « Data and pipelines are up to date » | 22 s |
+| 4. MLflow | `@candidate`, `@production`, `@staging` sur la version 1 | — |
+| 5. Prédiction | zones détectées ; sans jeton, réponse 401 | 0,5 à 1 s par image |
+| 7. Prometheus | 2 cibles `UP`, 8 règles | — |
+| 8. Drift | données en `drift`, puis `DriftDetecte` en rouge | 45 s |
+| 9. Retour arrière | version précédente en service | environ 15 s |
 
 > Le journal d'exemple contient 120 prédictions de R1 sur des images de **validation**, dont 60 assombries
-> volontairement. Le dire : c'est un test de sensibilité, pas un drift observé en production. Sans `--log`, le flow
-> lit le vrai journal de l'application et demande au moins 50 prédictions.
+> volontairement. Sans `--log`, le flow lit le vrai journal du staging et demande au moins 50 prédictions ; ce journal
+> repart de zéro à chaque déploiement.
 
-**Répétition du 14/12/2026.** Les cinq étapes ont été enchaînées sans interruption en 3 min 43 (temps machine), dans
-des piles isolées : registre local, staging, production surveillée, Prefect. Non couverts par cette répétition : la
-navigation dans l'application, une connexion Supabase réelle (jetons signés par un faux fournisseur local) et la
-présentation orale. **À répéter une fois en équipe, avec l'application.**
+**Ce qui a été joué, et ce qui ne l'a pas été (14/12/2026).** Chaque commande a été exécutée au moins une fois, sans
+interface pour l'essentiel. Non joués : l'enchaînement complet dans cet ordre, une connexion Supabase réelle (jetons
+signés par un faux fournisseur local) et la présentation orale. **À répéter une fois en équipe.**
 
 ## Si quelque chose échoue
 
@@ -91,7 +103,8 @@ présentation orale. **À répéter une fois en équipe, avec l'application.**
 | Pas de réseau, ou Supabase inaccessible | captures de [`docs/images/`](images/) et slides |
 | L'alerte reste absente | vérifier `PUSHGATEWAY_URL`, puis attendre 30 secondes ; sinon capture [Prometheus](images/prometheus_alertes.png) |
 | Prefect ne démarre pas | les flows fonctionnent aussi sans serveur, sans `PREFECT_API_URL` |
-| Un conteneur n'est pas sain | `docker compose ps`, puis `docker compose logs --tail 50 backend` |
+| Un conteneur n'est pas sain | `docker ps`, puis `docker logs --tail 50 sm-staging-backend-1` |
+| Connexion impossible sur le staging | montrer la prédiction sur l'application habituelle, <http://localhost:3000> (non surveillée) |
 
 ## Questions probables
 
@@ -101,5 +114,7 @@ présentation orale. **À répéter une fois en équipe, avec l'application.**
 | Pourquoi pas de validation croisée ? | [Splits fixes publiés, fuites entre images proches, 20 entraînements](03_experiences_R1_R4.md#validation-croisée) |
 | Pourquoi le réentraînement n'est-il pas entièrement automatique ? | Coût GPU, et un drift ne prouve pas une baisse de qualité |
 | Le mIoU est-il suivi en production ? | Non : il faut des photos étiquetées. On suit le drift, les résultats par classe et la latence |
-| La surveillance est-elle active en production ? | Seulement si elle a été mise en service avant la démonstration ; sinon, dire qu'elle a été validée sur une pile isolée ([état réel](07_monitoring.md#état-réel-14122026)) |
-| Le déploiement automatique est-il actif ? | Le workflow est prêt mais désactivé ; le même script a été testé en local |
+| La surveillance est-elle active en production ? | Non : elle l'est sur le staging local, avec des images de validation ([état réel](07_monitoring.md#état-réel-14122026)) |
+| Le déploiement automatique est-il actif ? | Non : il faut un runner, des réglages GitHub et `cd.yml` sur `main`. Le même script a été testé en local |
+| Que change l'alias `production` ? | Il désigne le modèle choisi. L'API charge son fichier ONNX et vérifie son empreinte ; elle ne lit pas MLflow |
+| Un modèle défaillant peut-il être déployé ? | Il a été essayé : version refusée, la précédente est revenue seule en 2 min 21 |

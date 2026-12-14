@@ -124,15 +124,15 @@ FP32 / INT8 sur les mêmes images est interprétable.
 
 | Variante | Fichier | Registry (alias) | Usage dans l'API |
 |---|---|---|---|
-| **FP32** | `R1_unet_resnet34_shapefix.onnx` | `SmartMunicipality-R1-ONNX-FP32` : `candidate`, `staging` | **par défaut** |
+| **FP32** | `R1_unet_resnet34_shapefix.onnx` | `SmartMunicipality-R1-ONNX-FP32` : `candidate`, `staging`, `production` | **par défaut** |
 | INT8 | `R1_unet_resnet34_int8.onnx` | `SmartMunicipality-R1-ONNX-INT8` : `candidate` | `MODEL_VARIANT=int8` |
 
 Justification enregistrée (rapport T3, § 7) : le FP32 est **numériquement équivalent** au modèle
 sélectionné sur la validation (0 pixel différent) ; l'INT8 reste une alternative explicite, au
 prix d'une petite perte (mIoU −0,0033, rappel −0,020).
 
-> ⚠️ L'alias `production` n'est posé sur **aucune** version : la décision a été laissée au porteur
-> du projet (rapport T3, § 11).
+> L'alias `production` a été posé sur le FP32 (v1) le 14/12/2026, sur décision du porteur du projet
+> (le rapport T3, § 11, la lui laissait). Il désigne le modèle choisi ; il ne déploie rien.
 
 ## 8. Intégration dans l'API (`backend/app/`)
 
